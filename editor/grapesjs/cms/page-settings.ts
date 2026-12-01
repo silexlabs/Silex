@@ -17,6 +17,20 @@ export default function(editor: Editor, opts: EleventyPluginOptions): void {
   editor.on(ClientEvent.SETTINGS_SAVE_END, handleSettingsSaveEnd(editor))
   editor.on(ClientEvent.SETTINGS_CLOSE, handleSettingsClose(editor))
 
+  editor.Commands.add('cms:page-permalink', (_editor, _sender, { settings, model }: { settings: Silex11tyPluginWebsiteSettings, model: Page }) => html`
+    <state-editor
+      id="eleventyPermalink"
+      name="eleventyPermalink"
+      value=${settings.eleventyPermalink ?? ''}
+      .editor=${editor}
+      .selected=${model.getMainComponent()}
+      default-fixed
+    >
+      <label slot="label">Permalink</label>
+    </state-editor>
+    <p class="silex-help">The published URL path. When empty, the page name is used.</p>
+  `)
+
   editor.runCommand(cmdAddSection, {
     section: {
       id: CMS_SETTINGS_SECTION_ID,
