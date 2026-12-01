@@ -47,7 +47,7 @@ export interface SettingsError {
 export const defaultSections: SettingsSection[] = [{
   id: 'general',
   label: 'General',
-  render: (settings, model) => html`
+  render: (settings, model, editor) => html`
     <div id="settings-general" class="silex-hideable">
       <div class="silex-form__group col2">
         ${!isSite(model) ? html`
@@ -56,6 +56,7 @@ export const defaultSections: SettingsSection[] = [{
             <p class="silex-help">Label of the page in the editor, and file name of the published HTML page.</p>
             <input type="text" name="name" .value=${live(model.get('name') || '')}/>
           </label>
+          ${editor.runCommand('cms:page-permalink', { settings, model }) ?? nothing}
           ` : nothing }
       </div>
       ${isSite(model) ? html`
