@@ -434,23 +434,25 @@ pub async fn update_website(
         fs::create_dir_all(&pages_path).await?;
     }
 
-    // Delete the page files that are no longer part of the website
-    if let Ok(mut entries) = fs::read_dir(&pages_path).await {
-        let new_page_files: HashSet<_> = files
-            .iter()
-            .filter_map(|(path, _)| path.strip_prefix(&page_prefix))
-            .collect();
-
-        while let Ok(Some(entry)) = entries.next_entry().await {
-            let file_name = entry.file_name().to_string_lossy().to_string();
-            if file_name.ends_with(".json") && !new_page_files.contains(&file_name.as_str()) {
-                let _ = fs::remove_file(entry.path()).await;
-            }
-        }
-    }
+    let new_page_files: HashSet<String> = files
+        .iter()
+        .filter_map(|(path, _)| path.strip_prefix(&page_prefix))
+        .map(str::to_owned)
+        .collect();
 
     for (path, content) in files {
         write_file(&under_data_path(&website_path, &path)?, content).await?;
+    }
+
+    // Only once everything is written: a write that fails must not leave
+    // website.json pointing to page files that are already deleted
+    if let Ok(mut entries) = fs::read_dir(&pages_path).await {
+        while let Ok(Some(entry)) = entries.next_entry().await {
+            let file_name = entry.file_name().to_string_lossy().to_string();
+            if file_name.ends_with(".json") && !new_page_files.contains(&file_name) {
+                let _ = fs::remove_file(entry.path()).await;
+            }
+        }
     }
 
     Ok(())
@@ -772,14 +774,22 @@ async fn merge_website_data(
 
         let page_name = page_ref.get("name").and_then(|v| v.as_str());
         let page_id = page_ref.get("id").and_then(|v| v.as_str()).unwrap_or("");
-        let file_path = under_data_path(
-            website_path,
-            Path::new(&pages_folder).join(page_file_name(page_name, page_id)),
-        )?;
+        let page_path = |file_name: String| {
+            under_data_path(website_path, Path::new(&pages_folder).join(file_name))
+        };
+        let file_path = page_path(page_file_name(page_name, page_id))?;
 
         // Returning the reference instead of the page would send a hollow page
         // to the editor, and the next save would delete the page for good
-        let content = fs::read_to_string(&file_path).await.map_err(|e| {
+        let (read_path, content) = match fs::read_to_string(&file_path).await {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                let saved_by_3_9 = page_path(page_file_name_3_9(page_name, page_id))?;
+                let content = fs::read_to_string(&saved_by_3_9).await.map_err(|_| e);
+                (saved_by_3_9, content)
+            }
+            read => (file_path.clone(), read),
+        };
+        let content = content.map_err(|e| {
             Error::InvalidWebsite(format!(
                 "Could not read page '{}' from {}: {}",
                 page_name.unwrap_or("(unnamed)"),
@@ -788,7 +798,7 @@ async fn merge_website_data(
             ))
         })?;
 
-        loaded_pages.push(parse_file(&file_path, &content)?);
+        loaded_pages.push(parse_file(&read_path, &content)?);
     }
 
     parsed["pages"] = serde_json::Value::Array(loaded_pages);
@@ -811,6 +821,20 @@ fn parse_file<T: serde::de::DeserializeOwned>(path: &Path, content: &str) -> Res
 /// File name of a page, `<slug>-<id>.json`
 fn page_file_name(page_name: Option<&str>, page_id: &str) -> String {
     format!("{}-{}.json", page_slug(page_name), page_id)
+}
+
+/// Backward compatibility with the websites saved by Silex Desktop 3.9, which
+/// named page files with another slug: read them under that name, the next
+/// save writes them under the current one. To remove once those websites
+/// have been opened and saved by a later version.
+fn page_file_name_3_9(page_name: Option<&str>, page_id: &str) -> String {
+    let slug: String = page_name
+        .unwrap_or("page")
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { '-' })
+        .collect();
+    format!("{}-{}.json", slug.trim_matches('-'), page_id)
 }
 
 /// Slug of a page name, same output as `getPageSlug` in `common/page.ts`.
@@ -1083,6 +1107,61 @@ mod tests {
 
         assert_eq!(read["pages"][0]["frames"], serde_json::json!([]));
         assert_eq!(read["pagesFolder"], "src");
+
+        let _ = std::fs::remove_dir_all(&data_path);
+    }
+
+    #[tokio::test]
+    async fn a_website_saved_by_desktop_3_9_opens_and_its_pages_take_the_current_names() {
+        let data_path = a_data_path("saved-by-3-9");
+        let website_id: WebsiteId = "a-website".parse().unwrap();
+        let site = data_path.join(website_id.as_str());
+        std::fs::create_dir_all(site.join("pages")).unwrap();
+        std::fs::write(
+            site.join(WEBSITE_DATA_FILE),
+            r#"{"pagesFolder":"pages","pages":[
+                {"id":"a","name":"Training ","isFile":true},
+                {"id":"b","name":"caveman_video_essay","isFile":true},
+                {"id":"c","name":"Équipe","isFile":true},
+                {"id":"d","name":"теория","isFile":true}
+            ]}"#,
+        )
+        .unwrap();
+        let saved_by_3_9 = [
+            (
+                "training-a.json",
+                r#"{"id":"a","name":"Training ","frames":[]}"#,
+            ),
+            (
+                "caveman-video-essay-b.json",
+                r#"{"id":"b","name":"caveman_video_essay","frames":[]}"#,
+            ),
+            ("équipe-c.json", r#"{"id":"c","name":"Équipe","frames":[]}"#),
+            ("теория-d.json", r#"{"id":"d","name":"теория","frames":[]}"#),
+        ];
+        for (file, page) in saved_by_3_9 {
+            std::fs::write(site.join("pages").join(file), page).unwrap();
+        }
+
+        let read = read_website(&data_path, &website_id).await.unwrap();
+        update_website(&data_path, &website_id, &read)
+            .await
+            .unwrap();
+
+        let mut files: Vec<_> = std::fs::read_dir(site.join("pages"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        files.sort();
+        assert_eq!(
+            files,
+            [
+                "-d.json",
+                "cavemanvideoessay-b.json",
+                "quipe-c.json",
+                "training--a.json"
+            ]
+        );
 
         let _ = std::fs::remove_dir_all(&data_path);
     }
