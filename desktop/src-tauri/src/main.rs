@@ -1222,6 +1222,15 @@ fn main() {
                 // The dashboard's background, from the first frame on, before the page paints
                 .background_color(include!(concat!(env!("OUT_DIR"), "/background.rs")))
                 .initialization_script(include_str!("../scripts/desktop-bridge.js"))
+                // window.open and the links in a shadow DOM, which desktop-bridge.js cannot see
+                .on_new_window(|url, _| {
+                    if matches!(url.scheme(), "http" | "https") {
+                        if let Err(error) = open_detached(url.as_str()) {
+                            tracing::error!("Cannot open a link in the browser: {error}");
+                        }
+                    }
+                    tauri::webview::NewWindowResponse::Deny
+                })
                 .on_page_load(move |webview, payload| {
                     if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
                         let _ = webview.set_focus();
