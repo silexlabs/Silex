@@ -127,7 +127,7 @@ async fn connectors(state: &AppState, connector_type: ConnectorType) -> Vec<Conn
             oauth_url: None,
             options_form: hosting.options_form,
             unavailable: hosting.unavailable,
-            })
+        })
         .collect()
 }
 
