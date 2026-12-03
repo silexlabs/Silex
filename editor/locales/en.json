@@ -1,6 +1,7 @@
 {
   "\"Pagination items | first\" replaced with \"Page item\" in {count} expressions": "\"Pagination items | first\" replaced with \"Page item\" in {count} expressions",
   "<p>Once your website is live, you can use these tools to test sharing:&nbsp;<a target=\"_blank\" href=\"https://developers.facebook.com/tools/debug/\">Facebook</a>, <a target=\"_blank\" href=\"https://cards-dev.twitter.com/validator\">Twitter</a>, <a target=\"_blank\" href=\"https://www.linkedin.com/post-inspector/inspect/\">Linkedin</a></p>": "<p>Once your website is live, you can use these tools to test sharing:&nbsp;<a target=\"_blank\" href=\"https://developers.facebook.com/tools/debug/\">Facebook</a>, <a target=\"_blank\" href=\"https://cards-dev.twitter.com/validator\">Twitter</a>, <a target=\"_blank\" href=\"https://www.linkedin.com/post-inspector/inspect/\">Linkedin</a></p>",
+  "Add a hosting service": "Add a hosting service",
   "Are you sure?": "Are you sure?",
   "Cancel": "Cancel",
   "Container": "Container",
@@ -10,6 +11,7 @@
   "Leave without updating": "Leave without updating",
   "Login": "Login",
   "New Page": "New Page",
+  "No hosting": "No hosting",
   "OK": "OK",
   "Page \"{pageName}\": Missing lang attribute on &lt;html&gt; tag. This is important for accessibility and SEO.": "Page \"{pageName}\": Missing lang attribute on &lt;html&gt; tag. This is important for accessibility and SEO.",
   "Pages will be saved in the \"pages\" folder": "Pages will be saved in the \"pages\" folder",
@@ -17,6 +19,7 @@
   "Silex could not update this website. Nothing is saved yet. If you edit the website, Silex saves your changes as usual and tries the update again next time you open it. Please report the problem.": "Silex could not update this website. Nothing is saved yet. If you edit the website, Silex saves your changes as usual and tries the update again next time you open it. Please report the problem.",
   "Silex {version}": "Silex {version}",
   "Technical details": "Technical details",
+  "This website has no hosting service yet. Add one to put it online.": "This website has no hosting service yet. Add one to put it online.",
   "This website was made with an older version of Silex. Silex needs to update it:": "This website was made with an older version of Silex. Silex needs to update it:",
   "Undo (Ctrl+Z)": "Undo (Ctrl+Z)",
   "Update and save my website": "Update and save my website",

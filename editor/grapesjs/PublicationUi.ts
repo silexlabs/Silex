@@ -25,6 +25,7 @@ import { connectorList } from '../api'
 import { defaultKms } from './keymaps'
 import { titleCase } from '../utils'
 import { ClientEvent } from '../events'
+import { t } from '../i18n'
 
 /**
  * @fileoverview define the publication dialog
@@ -278,7 +279,6 @@ export class PublicationUi {
       const hostingConnectors = await connectorList({ type: ConnectorType.HOSTING })
       this.hostingCount = hostingConnectors.length
       const loggedConnectors: ConnectorData[] = hostingConnectors.filter(connector => connector.isLoggedIn)
-      const afterList = hostingConnectors.find(connector => connector.afterList)?.afterList
       // `notice` says the server refused the hosting this website was saved
       // with, and the user then picks from the list themselves
       if (hostingConnectors.length === 1 && loggedConnectors.length === 1 && !this.notice) {
@@ -291,14 +291,23 @@ export class PublicationUi {
       //  this.settings.connector = loggedConnector
       //  return this.renderOpenDialog(null, PublicationStatus.STATUS_NONE)
       //}
+      // Only Silex Desktop lists no hosting at all: the user has not added one yet
+      const noHosting = hostingConnectors.length === 0
       return html`
+      ${noHosting ? html`
+      <header>
+        <span>${unsafeHTML(svgConnector)} <span class="connector">${t(this.editor, 'No hosting')}</span></span>
+      </header>` : nothing}
       <main>
-        <p>${this.notice || 'You need to select a hosting connector to publish your website.'}</p>
+        <p>${noHosting ? t(this.editor, 'This website has no hosting service yet. Add one to put it online.') : this.notice || 'You need to select a hosting connector to publish your website.'}</p>
         ${this.isError(status) || this.isLoggedOut(status) ? html`
           <p>Login error</p>
           <div>${this.errorMessage ? unsafeHTML(this.errorMessage) : nothing}</div>
         ` : nothing}
         <div class="buttons">
+          ${noHosting ? html`
+          <a class="silex-button silex-button--primary" id="publish-button--primary" href="/#/integrations">${t(this.editor, 'Add a hosting service')}</a>
+          ` : nothing}
           ${hostingConnectors.map(connector => html`
           <button
             class="silex-button"
@@ -307,7 +316,6 @@ export class PublicationUi {
           >${connector.displayName}</button>
         `)}
         </div>
-        ${afterList ? html`<p>${unsafeHTML(afterList)}</p>` : nothing}
       </main>
       <footer>
         <a href="https://docs.silex.me/designer/publishing/overview/" target="_blank">Help</a>
