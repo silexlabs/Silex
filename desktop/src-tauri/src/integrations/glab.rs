@@ -22,8 +22,9 @@ use super::common::remote::{redact, Remote};
 use super::common::run::{run, run_fetch, run_waiting, Waiting};
 use super::integration::{
     silex_tag, Account, AntiFeature, Build, Capacity, Integration, Openness, Prepared,
-    RemoteWebsite, SignIn, SyncError, Synced, Tag, Urls,
+    RemoteWebsite, SignIn, Step, SyncError, Synced, Tag, Urls,
 };
+use super::IntegrationState;
 use crate::locales::key;
 use silex_server::said::Said;
 
@@ -135,10 +136,21 @@ impl Integration for Glab {
         Some("1.90")
     }
 
-    // glab sends with git: better the dialog of Apple now than a failed first send
-    fn installed(&self) {
-        #[cfg(target_os = "macos")]
-        git::offer_apple_developer_tools();
+    fn steps(&self, state: &IntegrationState) -> Vec<Step> {
+        git::steps_with_cli(
+            self,
+            state,
+            key!("GLab is an open source GitLab CLI tool."),
+            Some("https://docs.gitlab.com/cli/"),
+        )
+    }
+
+    fn check_cli(&self, data_dir: &Path, state: &mut IntegrationState, look_again: bool) -> bool {
+        git::check_cli_after_git(self, data_dir, state, look_again)
+    }
+
+    fn run_step(&self, data_dir: &Path, id: &str) -> Result<(), Said> {
+        git::run_step_with_cli(self, data_dir, id)
     }
 
     fn capacities(&self) -> &'static [Capacity] {

@@ -9,23 +9,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from 'reka-ui'
-import ExternalLink from './ExternalLink.vue'
 import { useMenuAction } from '../menu'
-import type { Account, CatalogEntry, explain } from '../api'
-import { accountKey, needsYou, signIns, tooOld } from '../integrations'
+import type { Account, CatalogEntry } from '../api'
+import { accountKey, needsYou, signIns, stepStatus } from '../integrations'
 
-/** A chosen account, or the program of an integration in use that Silex cannot run when there is none */
+/** A chosen account, or an integration in use missing something on this computer when there is none */
 const props = defineProps<{
   entry: CatalogEntry
   account?: Account
-  busy: boolean
-  installing?: boolean
-  /** Why the last install failed, until one works */
-  failed?: ReturnType<typeof explain>
 }>()
 
 const emit = defineEmits<{
-  checkAgain: []
   install: [from: Element]
   signInAgain: [from: Element]
   check: []
@@ -39,13 +33,14 @@ const id = computed(() => `line-${props.entry.id}-${props.account?.id ?? 'progra
 
 const signIn = computed(() => (props.account ? signIns.value[accountKey(props.entry.id, props.account.id)] : undefined))
 
+/** What it lacks first, when there is no account */
+const lacking = computed(() => props.entry.steps.find((step) => step.state !== 'done'))
+
 const state = computed((): { tone: 'ok' | 'problem' | 'unknown'; label: string; detail: string } => {
   const { entry } = props
   if (!props.account) {
-    if (entry.needs) return { tone: 'problem', label: t('Too old'), detail: tooOld(entry) }
-    return entry.broken
-      ? { tone: 'problem', label: t('Does not start'), detail: t('{program} is on this computer but does not start.', { program: entry.program }) }
-      : { tone: 'problem', label: t('Not found'), detail: t('{program} is not on this computer.', { program: entry.program }) }
+    const { label, detail } = lacking.value ? stepStatus(lacking.value) : { label: '', detail: '' }
+    return { tone: 'problem', label, detail }
   }
   const said = signIn.value
   if (said === 'accepted') return { tone: 'ok', label: t('Signed in'), detail: t('Checked just now') }
@@ -77,7 +72,7 @@ const { choose, afterClose } = useMenuAction(more)
         {{ account?.name ?? entry.name }}
       </p>
       <p class="account-line__meta">
-        {{ account ? [entry.name, account.summary].filter(Boolean).join(' · ') : $t('Program {program}', { program: entry.program }) }}
+        {{ account ? [entry.name, account.summary].filter(Boolean).join(' · ') : $t('Program {program}', { program: lacking?.name ?? entry.program }) }}
       </p>
     </div>
     <p class="account-line__state">
@@ -90,34 +85,15 @@ const { choose, afterClose } = useMenuAction(more)
       <span class="account-line__detail">{{ state.detail }}</span>
     </p>
     <div class="account-line__actions">
-      <template v-if="!account">
-        <button
-          v-if="entry.installable"
-          type="button"
-          class="button"
-          :aria-describedby="id"
-          :aria-disabled="busy"
-          @click="emit('install', $event.currentTarget as Element)"
-        >
-          {{ installing ? $t('Installing…') : failed !== undefined ? $t('Try again') : $t('Install') }}
-        </button>
-        <ExternalLink
-          v-if="!entry.installable || failed !== undefined"
-          class="button"
-          :href="entry.installUrl"
-          :name="$t('How to install {program}', { program: entry.program })"
-          arrow
-        />
-        <button
-          type="button"
-          class="button"
-          :aria-describedby="id"
-          :aria-disabled="busy"
-          @click="emit('checkAgain')"
-        >
-          {{ $t('Check again') }}
-        </button>
-      </template>
+      <button
+        v-if="!account"
+        type="button"
+        class="button"
+        :aria-describedby="id"
+        @click="emit('install', $event.currentTarget as Element)"
+      >
+        {{ $t('Install…') }}
+      </button>
       <button
         v-else-if="signIn === 'refused' && !entry.accountForm"
         type="button"
@@ -166,32 +142,10 @@ const { choose, afterClose } = useMenuAction(more)
         </DropdownMenuContent>
       </DropdownMenuPortal>
     </DropdownMenuRoot>
-    <p
-      v-if="!account && failed !== undefined"
-      class="account-line__failed"
-      role="alert"
-    >
-      {{ $t('Silex could not install {name}.', { name: entry.name }) }} {{ failed.message }}
-    </p>
-    <pre
-      v-if="!account && failed?.detail"
-      class="account-line__failed-detail technical-detail"
-    >{{ failed.detail }}</pre>
   </li>
 </template>
 
 <style scoped>
-.account-line__failed,
-.account-line__failed-detail {
-  grid-column: 2 / -1;
-}
-
-.account-line__failed {
-  margin: 0;
-  color: var(--silex-status-error);
-  font-size: 12px;
-}
-
 .account-line {
   display: grid;
   grid-template-columns: auto minmax(0, 300px) minmax(0, 1fr) auto auto;

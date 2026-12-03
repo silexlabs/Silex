@@ -144,10 +144,6 @@ export interface CatalogEntry {
   tags: Tag[]
   openness: Openness
   antiFeatures: AntiFeature[]
-  /** For when Silex cannot find the program */
-  installUrl: string
-  /** Whether Silex can install the program itself on this system */
-  installable: boolean
   /** The logo of the service, an SVG from the integration */
   icon: string | null
   /** False when the program cannot be installed on this system */
@@ -161,11 +157,26 @@ export interface CatalogEntry {
   enabled: boolean
   /** The ids of the accounts the user chose, among those of the program */
   accounts: string[]
-  found: boolean
-  broken: boolean
-  /** The version Silex needs, when the one found is older */
-  needs: string | null
-  version: string | null
+  /** What to set up before an account, in any order */
+  steps: Step[]
+}
+
+/** One thing to set up before an integration can be used */
+export interface Step {
+  /** What `runStep` is given back */
+  id: string
+  name: string
+  /** What it is for, a key of the locales */
+  text: string
+  /** Where to read more about it, after `text` */
+  about: string | null
+  /** Where to install it by hand, when Silex could not */
+  manual: string
+  state: 'done' | 'missing' | 'tooOld' | 'broken'
+  /** What is wrong, when it is not done */
+  detail: Words | null
+  /** An installer of the system, whose end Silex does not see, when `opensInstaller` */
+  action: { kind: 'install'; opensInstaller: boolean } | { kind: 'openUrl'; url: string }
 }
 
 export const integrationCatalog = () => call<CatalogEntry[]>('integration_catalog', {})
@@ -175,8 +186,8 @@ export type Asked = { kind: 'checkAgain' } | { kind: 'useAccount' | 'stopUsing';
 export const askIntegration = (integration: string, asked: Asked) =>
   call<CatalogEntry[]>('integration_asked', { integration, asked })
 
-/** Silex downloads the program into its own folder */
-export const installIntegration = (integration: string) => call<CatalogEntry[]>('integration_install', { integration })
+/** Does what a step offers, like Silex downloading the program into its own folder, then looks again */
+export const runStep = (integration: string, step: string) => call<CatalogEntry[]>('integration_run_step', { integration, step })
 
 /** An account or a server an integration was set up with, kept by its program */
 export interface Account {

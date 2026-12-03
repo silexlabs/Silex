@@ -5,14 +5,16 @@ import {
   type CatalogEntry,
   type Openness,
   type SignIn,
+  type Step,
   type Tag,
   askIntegration,
-  installIntegration,
+  runStep,
   checkAccount,
   linkWebsite,
   explain,
   integrationAccounts,
   integrationCatalog,
+  translate,
 } from './api'
 import { i18n } from './i18n'
 import { promptChoice, showError } from './components/AppDialogs.vue'
@@ -59,22 +61,30 @@ const STALE = 5 * 60 * 1000
 
 export const accountKey = (integration: string, id: string) => `${integration} ${id}`
 
-export const usable = (entry: CatalogEntry) => entry.found && !entry.broken && !entry.needs
+/** Everything it needs is on this computer */
+export const ready = (entry: CatalogEntry) => entry.steps.every((step) => step.state === 'done')
 
-export const tooOld = (entry: CatalogEntry) =>
-  i18n.global.t('Silex requires {program} {needed} or later. Installed version: {version}.', { version: entry.version, program: entry.program, needed: entry.needs })
+const LABELS: Record<Step['state'], () => string> = {
+  done: () => i18n.global.t('Installed'),
+  missing: () => i18n.global.t('Not installed'),
+  tooOld: () => i18n.global.t('Too old'),
+  broken: () => i18n.global.t('Does not start'),
+}
+
+/** What a step lacks, for its badge and the line under it */
+export const stepStatus = (step: Step) => ({ label: LABELS[step.state](), detail: step.detail ? translate(step.detail) : '' })
 
 export const chosen = (entry: CatalogEntry) =>
   (accounts.value[entry.id] ?? []).filter((account) => entry.accounts.includes(account.id))
 
-/** The program of an integration in use that Silex cannot run, or a chosen account its server turned down */
+/** An integration in use missing something on this computer, or a chosen account its server turned down */
 export const needsYou = (entry: CatalogEntry, account?: Account) =>
-  account ? signIns.value[accountKey(entry.id, account.id)] === 'refused' : !usable(entry)
+  account ? signIns.value[accountKey(entry.id, account.id)] === 'refused' : !ready(entry)
 
 export const problems = computed(() =>
   (catalog.value ?? []).reduce((count, entry) => {
     if (!entry.enabled) return count
-    if (!usable(entry)) return count + 1
+    if (!ready(entry)) return count + 1
     return count + chosen(entry).filter((account) => needsYou(entry, account)).length
   }, 0),
 )
@@ -149,7 +159,7 @@ export async function sendNewWebsite({ name, place }: { name: string; place: Pla
 }
 
 export async function loadAccounts(entry: CatalogEntry) {
-  if (usable(entry)) accounts.value[entry.id] = await integrationAccounts(entry.id)
+  if (ready(entry)) accounts.value[entry.id] = await integrationAccounts(entry.id)
 }
 
 export async function check(entry: CatalogEntry, account: Account) {
@@ -184,6 +194,7 @@ export async function loadIntegrations() {
 export async function ask(entry: CatalogEntry, asked: Parameters<typeof askIntegration>[1]) {
   catalog.value = await askIntegration(entry.id, asked)
   const now = catalog.value.find((other) => other.id === entry.id)
+  for (const step of now?.steps ?? []) if (step.state === 'done') openedElsewhere.value.delete(stepKey(entry, step.id))
   if (now) await loadAccounts(now)
   return now
 }
@@ -201,38 +212,50 @@ export async function once(key: string, action: () => Promise<void>) {
   }
 }
 
-/** The programs being installed */
+/** The steps being run, by `stepKey` */
 export const installing = ref(new Set<string>())
 
-/** Why the last install of each program failed, until one works */
+/** Why the last run of each step failed, until one works, by `stepKey` */
 export const installFailed = ref<Record<string, ReturnType<typeof explain>>>({})
 
-/** What the user is told once Silex looked for the program again */
-export async function told(entry: CatalogEntry, now?: CatalogEntry) {
-  const { t } = i18n.global
-  if (now && usable(now)) {
-    toast(t('{program} found.', { program: entry.program }), 'success')
-    await checkAccounts()
-  } else if (now?.needs) toast(tooOld(now))
-  else toast(now?.broken ? t('{program} is on this computer but does not start.', { program: entry.program }) : t('{program} is still not found.', { program: entry.program }))
+/** The steps whose installer or download page Silex opened, for as long as the app runs, by `stepKey` */
+export const openedElsewhere = ref(new Set<string>())
+
+export const stepKey = (entry: CatalogEntry, step: string) => `${entry.id} ${step}`
+
+/** Looks for everything the integration needs, again, and says whether Silex could */
+export async function checkAgain(entry: CatalogEntry) {
+  let looked = true
+  await once(entry.id, async () => {
+    try {
+      const now = await ask(entry, { kind: 'checkAgain' })
+      if (now && ready(now)) await checkAccounts()
+    } catch (error) {
+      looked = false
+      await showError({ title: i18n.global.t('Silex could not look for {program}', { program: entry.program }), ...explain(error) })
+    }
+  })
+  return looked
 }
 
-/** Silex downloads the program, then looks for it again */
-export function install(entry: CatalogEntry) {
-  return once(entry.id, async () => {
-    installing.value.add(entry.id)
-    delete installFailed.value[entry.id]
+/** Does what a step offers, then looks for what the integration needs again */
+export function install(entry: CatalogEntry, step: string) {
+  const key = stepKey(entry, step)
+  return once(key, async () => {
+    installing.value.add(key)
+    delete installFailed.value[key]
     try {
-      catalog.value = await installIntegration(entry.id)
+      catalog.value = await runStep(entry.id, step)
     } catch (error) {
-      installFailed.value[entry.id] = explain(error)
+      installFailed.value[key] = explain(error)
       return
     } finally {
-      installing.value.delete(entry.id)
+      installing.value.delete(key)
     }
     const now = catalog.value.find((other) => other.id === entry.id)
+    if (now?.steps.some((other) => other.id === step && other.action.kind === 'install' && other.action.opensInstaller)) openedElsewhere.value.add(key)
     if (now) await loadAccounts(now)
-    await told(entry, now)
+    if (now && ready(now)) await checkAccounts()
   })
 }
 

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import ExternalLink from '../components/ExternalLink.vue'
 import { explain } from '../api'
 import {
   ANTI_FEATURES,
@@ -9,7 +8,7 @@ import {
   TAGS,
   catalog,
   loadIntegrations,
-  usable,
+  ready,
 } from '../integrations'
 
 const route = useRoute()
@@ -107,16 +106,14 @@ onMounted(() => {
     <template v-if="!entry.runsHere">
       <p>{{ $t('Not available on this system') }}</p>
     </template>
-    <template v-else-if="!usable(entry)">
-      <h2>{{ $t('Install it yourself') }}</h2>
-      <p>
-        <ExternalLink
-          :href="entry.installUrl"
-          :name="$t('How to install {program}', { program: entry.program })"
-          arrow
-        />
-      </p>
-    </template>
+    <p v-else-if="!ready(entry)">
+      <RouterLink
+        class="button"
+        :to="{ path: '/integrations', query: { setUp: entry.id } }"
+      >
+        {{ $t('Install…') }}
+      </RouterLink>
+    </p>
   </template>
 </template>
 

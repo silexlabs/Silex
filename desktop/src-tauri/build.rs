@@ -17,7 +17,7 @@ const COMMANDS: &[&str] = &[
     "integration_catalog",
     "integration_asked",
     "integration_accounts",
-    "integration_install",
+    "integration_run_step",
     "connect_account",
     "add_account",
     "stop_connecting_account",

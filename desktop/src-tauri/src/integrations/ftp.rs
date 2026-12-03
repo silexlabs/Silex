@@ -21,12 +21,14 @@ use silex_server::said::Said;
 use silex_server::{OptionsChoice, OptionsField, OptionsForm, PublicationOptions, WEBSITE_URL};
 
 use super::common::address::host_of;
+use super::common::cli;
 use super::common::install::{Archive, Release};
 use super::common::remote::Remote;
 use super::common::run::{self, Program, Ran};
 use super::integration::{
-    Account, Build, Capacity, Integration, Openness, Prepared, SignIn, Tag, Urls,
+    Account, Build, Capacity, Integration, Openness, Prepared, SignIn, Step, Tag, Urls,
 };
+use super::IntegrationState;
 use crate::locales::key;
 
 /// The rclone Silex installs, with the checksums rclone signed for it
@@ -111,6 +113,15 @@ impl Integration for Ftp {
 
     fn release(&self) -> Option<&'static Release> {
         Some(&RELEASE)
+    }
+
+    fn steps(&self, state: &IntegrationState) -> Vec<Step> {
+        vec![cli::step(
+            self,
+            state,
+            key!("Rclone is a command-line program to manage files on cloud storage."),
+            Some("https://rclone.org"),
+        )]
     }
 
     // The first that pins the key of an SFTP server

@@ -1,25 +1,24 @@
 <script setup lang="ts">
 import type { RouteLocationRaw } from 'vue-router'
 import AppTooltip from './AppTooltip.vue'
-import ExternalLink from './ExternalLink.vue'
-import type { AntiFeature, CatalogEntry, explain } from '../api'
-import { ANTI_FEATURES, OPENNESS, chosen, tooOld, usable } from '../integrations'
+import type { AntiFeature, CatalogEntry } from '../api'
+import { computed } from 'vue'
+import { ANTI_FEATURES, OPENNESS, chosen, ready, stepStatus } from '../integrations'
 
-defineProps<{
+const props = defineProps<{
   entry: CatalogEntry
   busy: boolean
-  installing: boolean
-  /** Why the last install failed, until one works */
-  failed?: ReturnType<typeof explain>
   /** The page of the integration */
   to: RouteLocationRaw
 }>()
 
 const emit = defineEmits<{
-  checkAgain: []
   install: [from: Element]
   add: [from: Element]
 }>()
+
+/** A step that is there but cannot be used, which the tagline would hide */
+const unusable = computed(() => props.entry.steps.find((step) => step.state === 'tooOld' || step.state === 'broken'))
 
 const ICONS: Record<AntiFeature, string> = {
   tracking: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -61,28 +60,11 @@ const ICONS: Record<AntiFeature, string> = {
         </AppTooltip>
       </h4>
     </div>
-    <template v-if="failed !== undefined">
-      <p
-        class="integration-card__line integration-card__line--failed"
-        role="alert"
-      >
-        {{ $t('Silex could not install {name}.', { name: entry.name }) }} {{ failed.message }}
-        <ExternalLink
-          :href="entry.installUrl"
-          :name="$t('How to install {program}', { program: entry.program })"
-          arrow
-        />
-      </p>
-      <pre
-        v-if="failed.detail"
-        class="technical-detail"
-      >{{ failed.detail }}</pre>
-    </template>
     <p
-      v-else-if="entry.needs"
+      v-if="unusable"
       class="integration-card__line integration-card__line--failed"
     >
-      {{ tooOld(entry) }}
+      {{ stepStatus(unusable).detail }}
     </p>
     <p
       v-else
@@ -127,7 +109,7 @@ const ICONS: Record<AntiFeature, string> = {
         class="integration-card__action"
       >{{ $t('Not available on this system') }}</span>
       <button
-        v-else-if="usable(entry)"
+        v-else-if="ready(entry)"
         type="button"
         class="button integration-card__action"
         :aria-describedby="`card-${entry.id}`"
@@ -137,24 +119,13 @@ const ICONS: Record<AntiFeature, string> = {
         {{ !chosen(entry).length ? $t('Use') : entry.accountForm ? $t('Add a server…') : $t('Add an account…') }}
       </button>
       <button
-        v-else-if="entry.installable"
-        type="button"
-        class="button integration-card__action"
-        :aria-describedby="`card-${entry.id}`"
-        :aria-disabled="busy"
-        @click="emit('install', $event.currentTarget as Element)"
-      >
-        {{ installing ? $t('Installing…') : failed !== undefined ? $t('Try again') : $t('Install') }}
-      </button>
-      <button
         v-else
         type="button"
         class="button integration-card__action"
         :aria-describedby="`card-${entry.id}`"
-        :aria-disabled="busy"
-        @click="emit('checkAgain')"
+        @click="emit('install', $event.currentTarget as Element)"
       >
-        {{ $t('Check again') }}
+        {{ $t('Install…') }}
       </button>
     </div>
   </li>

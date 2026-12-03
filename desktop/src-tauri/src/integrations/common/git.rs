@@ -21,10 +21,14 @@ use std::sync::Mutex;
 use git2::{ConfigLevel, ErrorCode, Oid};
 use silex_server::{repository, TEMPLATE_REMOTE};
 
+use super::cli;
 use super::run::{failure, run, run_fetch, run_transfer_verbatim};
 use crate::held::held;
-use crate::integrations::integration::{SyncError, Synced};
-use crate::locales::{AHEAD, BEHIND, DIVERGED, NOT_PUSHED, PUSHED, SYNC};
+use crate::integrations::integration::{
+    Integration, Step, StepAction, StepState, SyncError, Synced,
+};
+use crate::integrations::IntegrationState;
+use crate::locales::{key, AHEAD, BEHIND, DIVERGED, NOT_PUSHED, PUSHED, SYNC};
 use silex_server::said::Said;
 
 /// Every remote of the repository, with the URL it was given
@@ -116,12 +120,139 @@ pub(crate) fn forget() {
     *held(&GIT) = None;
 }
 
-/// On a Mac without the developer tools, /usr/bin/git is a stub, and running it
-/// opens the dialog of Apple that installs them
+/// The id of the step of git, among the steps of an integration that sends
+/// with it
+pub const STEP: &str = "git";
+
+/// Git, as a step of setting up an integration that sends with it
+pub(crate) fn step() -> Step {
+    #[cfg(target_os = "macos")]
+    let (manual, action) = (
+        "https://git-scm.com/downloads/mac",
+        StepAction::Install {
+            opens_installer: true,
+        },
+    );
+    #[cfg(target_os = "windows")]
+    let manual = "https://git-scm.com/downloads/win";
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let manual = "https://git-scm.com/downloads/linux";
+    #[cfg(not(target_os = "macos"))]
+    let action = StepAction::OpenUrl { url: manual };
+    let state = state();
+    let detail = match state {
+        StepState::Missing => Some(key!("{program} is not on this computer.")),
+        StepState::Broken => Some(key!("{program} is on this computer but does not start.")),
+        _ => None,
+    };
+    Step {
+        id: STEP,
+        name: "git",
+        text: key!("Git is a free and open source distributed version control system."),
+        about: Some("https://git-scm.com"),
+        manual,
+        state,
+        detail: detail.map(|sentence| Said::new(sentence).with("program", "git")),
+        action,
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn state() -> StepState {
+    match super::programs::users_own("git") {
+        None => StepState::Missing,
+        Some(_) if git_path().is_none() => StepState::Broken,
+        Some(_) => StepState::Done,
+    }
+}
+
+/// Without running the git of /usr/bin when the developer tools of Apple are
+/// not there: it is a stub, and running it opens the dialog of Apple that
+/// installs them
 #[cfg(target_os = "macos")]
-pub(crate) fn offer_apple_developer_tools() {
+fn state() -> StepState {
+    match super::programs::users_own("git") {
+        None => StepState::Missing,
+        Some(_) if only_the_stub_of_apple() => StepState::Missing,
+        Some(_) if git_path().is_none() => StepState::Broken,
+        Some(_) => StepState::Done,
+    }
+}
+
+/// The steps of an integration that sends with git: git first, as its CLI
+/// may run git
+pub(crate) fn steps_with_cli<I: Integration + ?Sized>(
+    integration: &I,
+    state: &IntegrationState,
+    text: &'static str,
+    about: Option<&'static str>,
+) -> Vec<Step> {
+    vec![step(), cli::step(integration, state, text, about)]
+}
+
+/// The CLI of an integration that sends with git, checked only once git is
+/// there: a CLI that runs git, even to tell its version, opens the
+/// installer of Apple on a Mac without the developer tools
+pub(crate) fn check_cli_after_git<I: Integration + ?Sized>(
+    integration: &I,
+    data_dir: &Path,
+    state: &mut IntegrationState,
+    look_again: bool,
+) -> bool {
+    #[cfg(target_os = "macos")]
+    if only_the_stub_of_apple() {
+        return cli::locate(integration, data_dir, state, look_again);
+    }
+    cli::check(integration, data_dir, state, look_again)
+}
+
+/// What the steps of `steps_with_cli` offer
+pub(crate) fn run_step_with_cli<I: Integration + ?Sized>(
+    integration: &I,
+    data_dir: &Path,
+    id: &str,
+) -> Result<(), Said> {
+    match id {
+        cli::STEP => cli::install(integration, data_dir),
+        #[cfg(target_os = "macos")]
+        STEP => install(),
+        _ => Err(Said::raw(format!(
+            "{} has no step {}",
+            integration.name(),
+            id
+        ))),
+    }
+}
+
+/// The only git here is the stub of Apple, which opens its installer when run
+#[cfg(target_os = "macos")]
+pub(crate) fn only_the_stub_of_apple() -> bool {
+    super::programs::users_own("git").is_some_and(|git| git == Path::new("/usr/bin/git"))
+        && !developer_tools_have_git()
+}
+
+/// `xcode-select -p` still answers once the folder it names is gone
+#[cfg(target_os = "macos")]
+fn developer_tools_have_git() -> bool {
+    run(
+        Path::new("/usr/bin/xcode-select"),
+        &std::env::temp_dir(),
+        &["-p"],
+    )
+    .is_ok_and(|folder| Path::new(folder.trim()).join("usr/bin/git").is_file())
+}
+
+/// Opens the dialog of Apple that installs the developer tools, without
+/// waiting for it
+#[cfg(target_os = "macos")]
+pub(crate) fn install() -> Result<(), Said> {
+    tracing::info!("Asking macOS to install the developer tools of Apple");
     forget();
-    git_path();
+    std::process::Command::new("/usr/bin/xcode-select")
+        .arg("--install")
+        .spawn()
+        .map(|_| ())
+        .map_err(Said::raw)
 }
 
 /// Push the branch, and the tag when there is one

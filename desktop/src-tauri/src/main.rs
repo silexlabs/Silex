@@ -193,12 +193,13 @@ async fn integration_catalog(
 }
 
 #[tauri::command]
-async fn integration_install(
+async fn integration_run_step(
     actions: tauri::State<'_, Arc<actions::SilexActions>>,
     integration: String,
+    step: String,
 ) -> Result<Vec<integrations::CatalogEntry>, Said> {
     let actions = actions.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || actions.integration_install(&integration))
+    tauri::async_runtime::spawn_blocking(move || actions.integration_run_step(&integration, &step))
         .await
         .map_err(Said::raw)?
 }
@@ -1159,7 +1160,7 @@ fn main() {
             sync_website,
             integration_catalog,
             integration_asked,
-            integration_install,
+            integration_run_step,
             integration_accounts,
             connect_account,
             add_account,
