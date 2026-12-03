@@ -32,7 +32,6 @@ use crate::error::{Error, Result};
 use crate::jobs::{JobData, JobStatus};
 use crate::models::{File, Ssg, WebsiteId, PUBLIC_FOLDER};
 use crate::publish;
-use crate::routes::connector::LOCAL_FOLDER;
 use crate::routes::AppState;
 use crate::storage;
 
@@ -182,10 +181,8 @@ async fn publish_website(
         Some(actions) => {
             let website_id = query.website_id.clone();
             let hosting_id = query.hosting_id.clone();
-            let local = hosting_id == LOCAL_FOLDER;
             let options = crate::actions::PublicationOptions {
                 ssg,
-                no_ci: local,
                 ..query.options()
             };
             let data_path = state.data_path.clone();
@@ -198,29 +195,21 @@ async fn publish_website(
                             Ok(built) => built,
                             Err(message) => return job.failed(message),
                         };
-                    if !local {
-                        let published =
-                            storage::website_path(&data_path, &website_id).join(PUBLIC_FOLDER);
-                        actions.deploy(
-                            website_id.as_str(),
-                            &hosting_id,
-                            &options,
-                            built.as_deref().unwrap_or(&published),
-                            &job,
-                        );
-                    }
+                    let published =
+                        storage::website_path(&data_path, &website_id).join(PUBLIC_FOLDER);
+                    actions.deploy(
+                        website_id.as_str(),
+                        &hosting_id,
+                        &options,
+                        built.as_deref().unwrap_or(&published),
+                        &job,
+                    );
                     // A host that returned without saying how it went leaves the
                     // publication where it really is rather than open forever
-                    let mut message = match built {
+                    let message = match built {
                         Some(folder) => built_message(&folder),
                         None => published_message(&data_path, &website_id),
                     };
-                    // A website written on this computer only, until it has a hosting
-                    if local {
-                        if let Some(more) = actions.more_hostings() {
-                            message.push_str(&format!("<p>{more}</p>"));
-                        }
-                    }
                     job.succeeded(message);
                 });
                 if std::panic::catch_unwind(publishing).is_err() {
@@ -371,7 +360,7 @@ mod tests {
         let (app, _) = crate::build_app(config).await;
 
         let request = HttpRequest::post(format!(
-            "/api/publication?websiteId={website_id}&hostingId={LOCAL_FOLDER}"
+            "/api/publication?websiteId={website_id}&hostingId=a-hosting"
         ))
         .header("content-type", "application/json")
         .body(Body::from(r#"{"files":[],"settings":{"ssg":"zola"}}"#))

@@ -27,7 +27,7 @@ use crate::integrations::integration::{
     Account, Build, Capacity, Integration, Prepared, SyncError, Synced,
 };
 use crate::integrations::Loading;
-use crate::locales::{in_words, key, tr, CHANGED_ELSEWHERE, REFUSED_BY_HOST, SEND_FAILED};
+use crate::locales::{in_words, key, CHANGED_ELSEWHERE, REFUSED_BY_HOST, SEND_FAILED};
 use silex_server::message::{self, Button, FILES_ON_THIS_COMPUTER};
 use silex_server::said::Said;
 
@@ -827,16 +827,6 @@ impl silex_server::Actions for SilexActions {
             return Vec::new();
         };
         self.who_hosts(&website_id)
-    }
-
-    fn more_hostings(&self) -> Option<String> {
-        let link = format!("<a href=\"/#/integrations\">{}</a>", tr("Integrations"));
-        Some(silex_server::said::fill(
-            &tr(key!(
-                "To publish your website online, you need a hosting service. Add one in {link}."
-            )),
-            [("link", link.as_str())],
-        ))
     }
 }
 

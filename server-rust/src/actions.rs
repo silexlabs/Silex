@@ -87,19 +87,12 @@ pub trait Actions: Send + Sync {
     }
 
     /// What can serve the website currently open, told to the editor as its
-    /// hosting connectors, next to the folder on this computer it can always
-    /// be published to.
+    /// hosting connectors.
     ///
     /// No website id is passed: the editor asks without naming the website it
     /// has open.
     fn hostings(&self) -> Vec<Hosting> {
         Vec::new()
-    }
-
-    /// HTML the publication dialog shows under the list of the hostings, and
-    /// after a website was published to the folder on this computer
-    fn more_hostings(&self) -> Option<String> {
-        None
     }
 }
 
