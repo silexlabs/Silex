@@ -185,11 +185,12 @@ impl SilexActions {
         crate::integrations::update_silex_copies(&self.integrations, &self.app_data_dir)
     }
 
-    pub fn integration_install(
+    pub fn integration_run_step(
         &self,
         integration: &str,
+        step: &str,
     ) -> Result<Vec<crate::integrations::CatalogEntry>, Said> {
-        crate::integrations::install_silex_copy(&self.integrations, &self.app_data_dir, integration)
+        crate::integrations::run_step(&self.integrations, &self.app_data_dir, integration, step)
     }
 
     pub fn integration_accounts(&self, integration: &str) -> Result<Vec<Account>, Said> {

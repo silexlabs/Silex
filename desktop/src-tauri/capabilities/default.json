@@ -36,7 +36,7 @@
     "allow-integration-catalog",
     "allow-integration-asked",
     "allow-integration-accounts",
-    "allow-integration-install",
+    "allow-integration-run-step",
     "allow-connect-account",
     "allow-add-account",
     "allow-stop-connecting-account",

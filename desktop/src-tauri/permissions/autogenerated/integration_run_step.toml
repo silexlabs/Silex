@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-integration-run-step"
+description = "Enables the integration_run_step command without any pre-configured scope."
+commands.allow = ["integration_run_step"]
+
+[[permission]]
+identifier = "deny-integration-run-step"
+description = "Denies the integration_run_step command without any pre-configured scope."
+commands.deny = ["integration_run_step"]

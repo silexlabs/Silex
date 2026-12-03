@@ -19,9 +19,10 @@ use super::common::pipeline::{ensure_pipeline_file, write_build_files};
 use super::common::remote::Remote;
 use super::common::run::{run, run_with_input};
 use super::integration::{
-    silex_tag, Build, Capacity, Integration, Openness, Prepared, Refusal, SyncError, Synced, Tag,
-    Urls,
+    silex_tag, Build, Capacity, Integration, Openness, Prepared, Refusal, Step, SyncError, Synced,
+    Tag, Urls,
 };
+use super::IntegrationState;
 use crate::locales::key;
 
 /// The SourceHut logo, CC0, with a thicker ring that reads at the size of text
@@ -52,6 +53,23 @@ impl Integration for Hut {
 
     fn openness(&self) -> Openness {
         Openness::OpenSource
+    }
+
+    fn steps(&self, state: &IntegrationState) -> Vec<Step> {
+        git::steps_with_cli(
+            self,
+            state,
+            key!("Silex works with this service through this program."),
+            None,
+        )
+    }
+
+    fn check_cli(&self, data_dir: &Path, state: &mut IntegrationState, look_again: bool) -> bool {
+        git::check_cli_after_git(self, data_dir, state, look_again)
+    }
+
+    fn run_step(&self, data_dir: &Path, id: &str) -> Result<(), Said> {
+        git::run_step_with_cli(self, data_dir, id)
     }
 
     fn install_url(&self) -> &'static str {

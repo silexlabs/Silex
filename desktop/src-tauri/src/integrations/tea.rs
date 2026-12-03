@@ -21,9 +21,10 @@ use super::common::pipeline::{ensure_pipeline_file, rebase_lines, write_build_fi
 use super::common::remote::Remote;
 use super::common::run::run;
 use super::integration::{
-    silex_tag, AntiFeature, Build, Capacity, Integration, Openness, Prepared, SyncError, Synced,
-    Tag, Urls,
+    silex_tag, AntiFeature, Build, Capacity, Integration, Openness, Prepared, Step, SyncError,
+    Synced, Tag, Urls,
 };
+use super::IntegrationState;
 use crate::held::held;
 use crate::locales::key;
 
@@ -74,6 +75,23 @@ impl Integration for Tea {
 
     fn anti_features(&self) -> &'static [AntiFeature] {
         &[AntiFeature::FreeLicenseRequired]
+    }
+
+    fn steps(&self, state: &IntegrationState) -> Vec<Step> {
+        git::steps_with_cli(
+            self,
+            state,
+            key!("Silex works with this service through this program."),
+            None,
+        )
+    }
+
+    fn check_cli(&self, data_dir: &Path, state: &mut IntegrationState, look_again: bool) -> bool {
+        git::check_cli_after_git(self, data_dir, state, look_again)
+    }
+
+    fn run_step(&self, data_dir: &Path, id: &str) -> Result<(), Said> {
+        git::run_step_with_cli(self, data_dir, id)
     }
 
     fn install_url(&self) -> &'static str {

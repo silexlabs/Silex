@@ -15,8 +15,11 @@ use serde::Serialize;
 use silex_server::said::Said;
 use silex_server::{OptionsForm, PublicationOptions};
 
+use super::common::cli;
 use super::common::install::Release;
 use super::common::remote::Remote;
+use super::IntegrationState;
+use crate::locales::key;
 
 /// What an integration can do for a website
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -176,6 +179,46 @@ pub struct RemoteWebsite {
     pub private: bool,
 }
 
+/// One thing to set up before an integration can be used, in any order
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Step {
+    /// What `run_step` is given back
+    pub id: &'static str,
+    /// As the user knows it
+    pub name: &'static str,
+    /// What it is for, a key of the locales
+    pub text: &'static str,
+    /// Where to read more about it, after `text`
+    pub about: Option<&'static str>,
+    /// Where to install it by hand, when Silex could not
+    pub manual: &'static str,
+    pub state: StepState,
+    /// What is wrong, when it is not done
+    pub detail: Option<Said>,
+    pub action: StepAction,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StepState {
+    Done,
+    Missing,
+    TooOld,
+    Broken,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum StepAction {
+    /// `run_step`, which hands over to an installer of the system when
+    /// `opens_installer`, whose end Silex does not see
+    #[serde(rename_all = "camelCase")]
+    Install { opens_installer: bool },
+    /// The official page on installing it, opened in the browser
+    OpenUrl { url: &'static str },
+}
+
 /// One of the accounts or servers an integration was set up with, kept by its
 /// program rather than by Silex
 #[derive(Serialize)]
@@ -228,8 +271,32 @@ pub trait Integration: Send + Sync {
         None
     }
 
-    /// Once Silex installed the program, before it is looked for again
-    fn installed(&self) {}
+    /// Where its CLI is and what version it is, written in `state`, and
+    /// whether that changed
+    ///
+    /// The path remembered is kept unless `look_again`.
+    fn check_cli(&self, data_dir: &Path, state: &mut IntegrationState, look_again: bool) -> bool {
+        cli::check(self, data_dir, state, look_again)
+    }
+
+    /// What to set up before an account, from what `check_cli` wrote
+    fn steps(&self, state: &IntegrationState) -> Vec<Step> {
+        vec![cli::step(
+            self,
+            state,
+            key!("Silex works with this service through this program."),
+            None,
+        )]
+    }
+
+    /// Does what the step with this id offers, before its integration is
+    /// checked again
+    fn run_step(&self, data_dir: &Path, id: &str) -> Result<(), Said> {
+        match id {
+            cli::STEP => cli::install(self, data_dir),
+            _ => Err(Said::raw(format!("{} has no step {}", self.name(), id))),
+        }
+    }
 
     /// Whether the program can be installed on this system: one that cannot
     /// is still shown, so that a user who read about it learns why it is not

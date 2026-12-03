@@ -24,16 +24,17 @@ use serde::{Deserialize, Serialize};
 use silex_server::said::Said;
 use silex_server::{Hosting, OptionsField, OptionsForm, PublicationOptions};
 
+use common::cli;
 use common::git;
 use common::install;
 use common::programs;
 use common::run;
 use integration::{
-    Account, AntiFeature, Capacity, Integration, Openness, RemoteWebsite, SignIn, Tag,
+    Account, AntiFeature, Capacity, Integration, Openness, RemoteWebsite, SignIn, Step, Tag,
 };
 
 use crate::held::held;
-use crate::locales::tr;
+use crate::locales::{key, tr};
 
 pub mod common;
 mod ftp;
@@ -126,9 +127,6 @@ pub struct CatalogEntry {
     tags: &'static [Tag],
     openness: Openness,
     anti_features: &'static [AntiFeature],
-    install_url: &'static str,
-    /// Whether Silex can install the program itself on this system
-    installable: bool,
     icon: Option<&'static str>,
     runs_here: bool,
     servers: Vec<&'static str>,
@@ -139,11 +137,8 @@ pub struct CatalogEntry {
     enabled: bool,
     /// The accounts the user chose, among those of the program
     accounts: Vec<String>,
-    found: bool,
-    broken: bool,
-    /// The version Silex needs, when the one found is older
-    needs: Option<&'static str>,
-    version: Option<String>,
+    /// What to set up before an account, in any order
+    steps: Vec<Step>,
 }
 
 pub struct Publishing {
@@ -330,6 +325,7 @@ impl Integrations {
                     .get(integration.id())
                     .cloned()
                     .unwrap_or_default();
+                let steps = pretend_missing(integration.steps(&state));
                 CatalogEntry {
                     id: integration.id(),
                     program: integration.program(),
@@ -339,8 +335,6 @@ impl Integrations {
                     tags: integration.tags(),
                     openness: integration.openness(),
                     anti_features: integration.anti_features(),
-                    install_url: integration.install_url(),
-                    installable: integration.release().is_some_and(install::has_archive_here),
                     icon: integration.icon(),
                     runs_here: integration.runs_here(),
                     servers: integration.servers(),
@@ -348,15 +342,7 @@ impl Integrations {
                     capacities: integration.capacities(),
                     enabled: !state.accounts.is_empty(),
                     accounts: state.accounts,
-                    found: state.path.is_some_and(|path| path.is_file()),
-                    broken: state.broken,
-                    needs: integration.minimum_version().filter(|_| {
-                        state
-                            .version
-                            .as_deref()
-                            .is_some_and(|version| too_old(integration, version))
-                    }),
-                    version: state.version,
+                    steps,
                 }
             })
             .collect()
@@ -416,10 +402,10 @@ pub fn load(data_dir: &Path) -> Integrations {
             continue;
         }
 
-        let path = located(data_dir, integration, known.as_ref());
         changed |= known.is_none();
+        let look_again = known.is_none();
         let mut state = known.unwrap_or_default();
-        changed |= checked(integration, &mut state, path);
+        changed |= integration.check_cli(data_dir, &mut state, look_again);
         integrations.known.insert(id.to_string(), state);
     }
 
@@ -427,51 +413,6 @@ pub fn load(data_dir: &Path) -> Integrations {
         write(data_dir, &integrations);
     }
     integrations
-}
-
-/// The path remembered, else the program of the user, else the copy of Silex
-fn located(
-    data_dir: &Path,
-    integration: &dyn Integration,
-    remembered: Option<&IntegrationState>,
-) -> Option<PathBuf> {
-    if let Some(state) = remembered {
-        return state.path.clone();
-    }
-    let id = integration.program();
-    let ours = integration
-        .release()
-        .and_then(|release| install::silex_copy(data_dir, id, release));
-    match (programs::users_own(id), ours) {
-        (Some(theirs), Some(ours)) if !fits(integration, &theirs) => Some(ours),
-        (theirs, ours) => theirs.or(ours),
-    }
-}
-
-/// Whether the program runs, in a version Silex works with
-fn fits(integration: &dyn Integration, path: &Path) -> bool {
-    run::run(path, &std::env::temp_dir(), integration.version_args())
-        .is_ok_and(|said| !too_old(integration, &said))
-}
-
-/// Whether what the program answered when asked its version is older than
-/// the version the integration needs
-fn too_old(integration: &dyn Integration, version: &str) -> bool {
-    integration.minimum_version().is_some_and(|needed| {
-        let found = numbers(version);
-        !found.is_empty() && found < numbers(needed)
-    })
-}
-
-/// The numbers of the first word that starts with one, like 1, 89 and 0 in
-/// `glab 1.89.0 (c6fca530)` or `rclone v1.76.0`
-fn numbers(version: &str) -> Vec<u32> {
-    version
-        .split_whitespace()
-        .map(|word| word.trim_start_matches('v'))
-        .find(|word| word.starts_with(|c: char| c.is_ascii_digit()))
-        .map(|word| word.split('.').map_while(|n| n.parse().ok()).collect())
-        .unwrap_or_default()
 }
 
 /// The version of this Silex, or the program of the user when it starts, in
@@ -492,7 +433,8 @@ pub fn update_silex_copies(loading: &Loading, data_dir: &Path) {
             continue;
         }
         // A program the user installed after the copy of Silex replaces it
-        let theirs = programs::users_own(program).is_some_and(|theirs| fits(integration, &theirs));
+        let theirs =
+            programs::users_own(program).is_some_and(|theirs| cli::fits(integration, &theirs));
         if !theirs {
             if let Err(e) = install::install(data_dir, program, release) {
                 tracing::warn!("Could not update the {} of Silex: {:?}", program, e);
@@ -503,68 +445,42 @@ pub fn update_silex_copies(loading: &Loading, data_dir: &Path) {
     }
 }
 
-/// Downloads the program into the folder of Silex, then looks for it again
-pub fn install_silex_copy(
+/// Does what a step of the integration offers, then looks for what it needs
+/// again
+pub fn run_step(
     loading: &Loading,
     data_dir: &Path,
     integration: &str,
+    step: &str,
 ) -> Result<Vec<CatalogEntry>, Said> {
-    let not_installable = || Said::raw(format!("Silex cannot install {integration}"));
-    let integration = by_id(integration).ok_or_else(not_installable)?;
-    let release = integration.release().ok_or_else(not_installable)?;
-    install::install(data_dir, integration.program(), release)?;
-    integration.installed();
-    asked(loading, data_dir, integration.id(), Asked::CheckAgain).ok_or_else(not_installable)
+    let not_an_integration = || Said::raw(format!("{integration} is not an integration of Silex"));
+    let integration = by_id(integration).ok_or_else(not_an_integration)?;
+    integration.run_step(data_dir, step).inspect_err(|said| {
+        tracing::error!(
+            "Silex could not set up {} of {}: {:?}",
+            step,
+            integration.id(),
+            said
+        );
+    })?;
+    asked(loading, data_dir, integration.id(), Asked::CheckAgain).ok_or_else(not_an_integration)
 }
 
-/// What is known of a program, from where it is now and from what it answers
-/// when asked its version, and whether that changed
-fn checked(
-    integration: &dyn Integration,
-    state: &mut IntegrationState,
-    path: Option<PathBuf>,
-) -> bool {
-    let id = integration.program();
-    let Some(path) = path.filter(|path| path.is_file()) else {
-        // Gone from the disk since it was found: keeping the path would fail
-        // every publication
-        if let Some(was) = &state.path {
-            tracing::info!("{} is no longer at {}", id, was.display());
-        }
-        let changed = state.path.is_some() || state.version.is_some() || state.broken;
-        state.path = None;
-        state.version = None;
-        state.broken = false;
-        return changed;
-    };
-    let mut changed = state.path.as_ref() != Some(&path);
-    state.path = Some(path.clone());
-
-    // Asking for a version tells a program that is there but does not run
-    // from one Silex can use
-    match run::run(&path, &std::env::temp_dir(), integration.version_args()) {
-        Ok(said) => {
-            let version = run::readable(said.lines().next().unwrap_or_default())
-                .trim()
-                .to_string();
-            if state.broken {
-                tracing::info!("{} runs again", id);
-            }
-            if state.version.as_deref() != Some(version.as_str()) || state.broken {
-                state.version = Some(version);
-                state.broken = false;
-                changed = true;
-            }
-        }
-        Err(e) => {
-            if !state.broken {
-                tracing::warn!("{} is at {} but does not run: {}", id, path.display(), e);
-                state.broken = true;
-                changed = true;
-            }
+/// The steps named in SILEX_PRETEND_MISSING shown as not done, to try the
+/// dialog without uninstalling what they need
+fn pretend_missing(mut steps: Vec<Step>) -> Vec<Step> {
+    if let Ok(ids) = std::env::var("SILEX_PRETEND_MISSING") {
+        for step in steps
+            .iter_mut()
+            .filter(|step| ids.split(',').any(|id| id.trim() == step.id))
+        {
+            step.state = integration::StepState::Missing;
+            step.detail = Some(
+                Said::new(key!("{program} is not on this computer.")).with("program", step.name),
+            );
         }
     }
-    changed
+    steps
 }
 
 fn usable(loading: &Loading, id: &str) -> Result<(&'static dyn Integration, PathBuf), String> {
@@ -742,11 +658,7 @@ pub fn asked(
         programs::forget();
         git::forget();
         let mut looked = snapshot(loading).known.remove(id).unwrap_or_default();
-        checked(
-            integration,
-            &mut looked,
-            located(data_dir, integration, None),
-        );
+        integration.check_cli(data_dir, &mut looked, true);
         looked
     });
     let mut integrations = loading.write().unwrap_or_else(PoisonError::into_inner);
@@ -836,18 +748,5 @@ fn write(data_dir: &Path, integrations: &Integrations) {
     if let Err(e) = written {
         tracing::warn!("Could not store the integrations: {}", e);
         let _ = std::fs::remove_file(&being_written);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn tells_a_version_too_old() {
-        assert!(too_old(&glab::Glab, "glab 1.89.0 (c6fca530)"));
-        assert!(!too_old(&glab::Glab, "glab 1.130.0 (c6fca530)"));
-        assert!(too_old(&ftp::Ftp, "rclone v1.74.3"));
-        assert!(!too_old(&ftp::Ftp, "rclone v1.75.0"));
     }
 }
