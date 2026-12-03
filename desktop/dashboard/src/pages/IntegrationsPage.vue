@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 import AccountDialog from '../components/AccountDialog.vue'
 import AccountLine from '../components/AccountLine.vue'
 import ExternalLink from '../components/ExternalLink.vue'
 import IntegrationCard from '../components/IntegrationCard.vue'
+import StepsDialog from '../components/StepsDialog.vue'
 import { confirm, showError } from '../components/AppDialogs.vue'
 import { toast } from '../components/AppToasts.vue'
 import { type Account, type CatalogEntry, type Openness, disconnectAccount, explain } from '../api'
@@ -17,17 +19,13 @@ import {
   checkAccounts,
   chosen,
   busy,
-  install,
-  installFailed,
-  installing,
   once,
-  told,
   loadAccounts,
   loadIntegrations,
   needsYou,
   problems,
+  ready,
   signIns,
-  usable,
 } from '../integrations'
 
 const { t, locale } = useI18n()
@@ -35,6 +33,16 @@ const heading = useTemplateRef<HTMLHeadingElement>('heading')
 
 const failed = ref<ReturnType<typeof explain> | null>(null)
 const status = ref('')
+
+/** The integration whose steps are shown, read from the catalog so that it changes as they are done */
+const settingUp = ref<{ id: string; from: Element | null } | null>(null)
+const settingUpEntry = computed(() => catalog.value?.find((entry) => entry.id === settingUp.value?.id))
+
+async function addAfterSteps(entry: CatalogEntry) {
+  const from = settingUp.value?.from ?? null
+  settingUp.value = null
+  await add(entry, from)
+}
 
 const adding = ref<{ entry: CatalogEntry; account?: Account; others?: Account[]; from: Element | null } | null>(null)
 
@@ -51,7 +59,18 @@ async function load() {
   }
 }
 
-onMounted(load)
+const route = useRoute()
+const router = useRouter()
+
+onMounted(async () => {
+  await load()
+  // From the page of an integration
+  const { setUp } = route.query
+  if (typeof setUp !== 'string') return
+  // So that going back to this page does not open it again
+  await router.replace({ query: {} })
+  settingUp.value = { id: setUp, from: null }
+})
 
 /** One line per account the user chose, and one for a used program Silex cannot run */
 interface Line {
@@ -65,7 +84,7 @@ const lines = computed(() => {
   const list: Line[] = []
   for (const entry of catalog.value ?? []) {
     if (!entry.enabled) continue
-    if (!usable(entry)) list.push({ entry })
+    if (!ready(entry)) list.push({ entry })
     else for (const account of chosen(entry)) list.push({ entry, account })
   }
   const name = (line: Line) => line.account?.name ?? line.entry.name
@@ -93,30 +112,7 @@ async function focusPage() {
   if (!document.activeElement || document.activeElement === document.body) heading.value?.focus()
 }
 
-function checkAgain(entry: CatalogEntry) {
-  return once(entry.id, async () => {
-    try {
-      await told(entry, await ask(entry, { kind: 'checkAgain' }))
-      await focusPage()
-    } catch (error) {
-      await showError({ title: t('Silex could not look for {program}', { program: entry.program }), ...explain(error) })
-    }
-  })
-}
-
-async function installProgram(entry: CatalogEntry, from: Element) {
-  try {
-    await install(entry)
-  } catch (error) {
-    await showError({ title: t('Silex could not read the accounts of {name}', { name: entry.name }), ...explain(error) })
-  }
-  await nextTick()
-  const action = from.isConnected ? from : document.querySelector(`[aria-describedby="card-${entry.id}"]`)
-  if (action instanceof HTMLElement) action.focus()
-  else await focusPage()
-}
-
-function add(entry: CatalogEntry, from: Element) {
+function add(entry: CatalogEntry, from: Element | null) {
   return once(entry.id, async () => {
     try {
       await loadAccounts(entry)
@@ -128,11 +124,15 @@ function add(entry: CatalogEntry, from: Element) {
   })
 }
 
+/** Back to what opened it, or to the action of its card, which changes as steps are done */
 async function closeDialog() {
-  const from = adding.value?.from
+  const from = adding.value?.from ?? settingUp.value?.from
+  const id = adding.value?.entry.id ?? settingUp.value?.id
   adding.value = null
+  settingUp.value = null
   await nextTick()
-  if (from instanceof HTMLElement && from.isConnected) from.focus()
+  const action = from?.isConnected ? from : document.querySelector(`[aria-describedby="card-${id}"]`)
+  if (action instanceof HTMLElement) action.focus()
   else await focusPage()
 }
 
@@ -274,11 +274,7 @@ const lineKey = (line: Line) => `${line.entry.id} ${line.account?.id ?? ''}`
           :key="lineKey(line)"
           :entry="line.entry"
           :account="line.account"
-          :busy="busy.has(line.entry.id)"
-          :installing="installing.has(line.entry.id)"
-          :failed="installFailed[line.entry.id]"
-          @check-again="checkAgain(line.entry)"
-          @install="(from) => installProgram(line.entry, from)"
+          @install="(from) => (settingUp = { id: line.entry.id, from })"
           @sign-in-again="(from) => (adding = { entry: line.entry, account: line.account, from })"
           @check="check(line.entry, line.account!)"
           @stop-using="stopUsing(line.entry, line.account!)"
@@ -311,11 +307,8 @@ const lineKey = (line: Line) => `${line.entry.id} ${line.account?.id ?? ''}`
             :key="entry.id"
             :entry="entry"
             :busy="busy.has(entry.id)"
-            :installing="installing.has(entry.id)"
             :to="`/integrations/${entry.id}`"
-            :failed="installFailed[entry.id]"
-            @check-again="checkAgain(entry)"
-            @install="(from) => installProgram(entry, from)"
+            @install="(from) => (settingUp = { id: entry.id, from })"
             @add="(from) => add(entry, from)"
           />
         </ul>
@@ -331,6 +324,12 @@ const lineKey = (line: Line) => `${line.entry.id} ${line.account?.id ?? ''}`
     </section>
   </template>
 
+  <StepsDialog
+    v-if="settingUpEntry"
+    :entry="settingUpEntry"
+    @close="closeDialog"
+    @add="addAfterSteps(settingUpEntry)"
+  />
   <AccountDialog
     v-if="adding"
     :integration="adding.entry"
