@@ -67,7 +67,7 @@ export default function(editor: Editor, opts: EleventyPluginOptions, isEleventy:
             <details class="silex-more ssg-field" .open=${live(false)}>
             <summary>Static site generator: ${settings.ssg ? ssgName(settings.ssg) : 'Automatic'}</summary>
             <div class="silex-help">
-              <p>The program that builds your published website. If you are not sure, keep Automatic. Eleventy needs Node.js on your computer to publish from Silex Desktop to a local folder or by FTP.</p>
+              <p>The program that builds your published website. If you are not sure, keep Automatic. Eleventy needs Node.js on your computer to publish from Silex Desktop by FTP.</p>
             </div>
             <div role="radiogroup" aria-label="Static site generator">
               <label><input type="radio" name="ssg" value="" .checked=${live(!settings.ssg)}> Automatic (recommended): Zola in Silex Desktop, Eleventy in the online editor</label>
