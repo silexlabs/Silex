@@ -169,9 +169,7 @@ async fn publish_website(
 
     // The files are written, which is the one thing that can be promised
     // here. Whoever takes them further says the rest through the job.
-    let job = state
-        .jobs
-        .start(publishing_message(&state.data_path, &query.website_id));
+    let job = state.jobs.start(publishing_message());
     let answered = state
         .jobs
         .read(job.id())
@@ -207,8 +205,8 @@ async fn publish_website(
                     // A host that returned without saying how it went leaves the
                     // publication where it really is rather than open forever
                     let message = match built {
-                        Some(folder) => built_message(&folder),
-                        None => published_message(&data_path, &website_id),
+                        Some(_) => built_message(),
+                        None => published_message(),
                     };
                     job.succeeded(message);
                 });
@@ -220,7 +218,7 @@ async fn publish_website(
                 }
             });
         }
-        None => job.succeeded(published_message(&state.data_path, &query.website_id)),
+        None => job.succeeded(published_message()),
     }
 
     Ok(Json(PublishResponse {
@@ -230,42 +228,19 @@ async fn publish_website(
 }
 
 /// What the user reads while nobody has said anything yet
-fn publishing_message(data_path: &std::path::Path, website_id: &WebsiteId) -> String {
-    told(
-        "Publishing your website",
-        &crate::storage::published_files_url(data_path, website_id),
-    )
+fn publishing_message() -> String {
+    crate::message::told("Publishing your website", &[])
 }
 
 /// What the user reads when the files are all there is to say
 ///
 /// Not a website that is online: nothing here sent it anywhere.
-fn published_message(data_path: &std::path::Path, website_id: &WebsiteId) -> String {
-    told(
-        "Your website is written on this computer.",
-        &crate::storage::published_files_url(data_path, website_id),
-    )
+fn published_message() -> String {
+    crate::message::told("Your website is written on this computer.", &[])
 }
 
-fn built_message(folder: &std::path::Path) -> String {
-    told(
-        "Your website is built on this computer.",
-        &crate::storage::folder_url(folder).unwrap_or_default(),
-    )
-}
-
-/// A sentence, and the one button this server can offer with it
-///
-/// It opens the files the editor generated, which may not even have an
-/// `index.html` among them, so it never says the published website.
-fn told(sentence: &str, files: &str) -> String {
-    crate::message::told(
-        sentence,
-        &[crate::message::Button::secondary(
-            crate::message::FILES_ON_THIS_COMPUTER,
-            files,
-        )],
-    )
+fn built_message() -> String {
+    crate::message::told("Your website is built on this computer.", &[])
 }
 
 /// Where a publication is

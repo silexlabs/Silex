@@ -42,12 +42,6 @@ impl<'a> Button<'a> {
     }
 }
 
-/// What the button opening the files of the website says
-///
-/// Never the published website: the page generator runs on the host, so these
-/// files may not even have an `index.html` among them.
-pub const FILES_ON_THIS_COMPUTER: &str = "See the files on this computer";
-
 /// A sentence to act on, and the buttons that go with it
 pub fn told(sentence: &str, buttons: &[Button]) -> String {
     explained(sentence, "", buttons)

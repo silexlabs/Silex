@@ -37,7 +37,7 @@ use crate::error::{Error, Result};
 use crate::history;
 use crate::models::{
     empty_website, names_one_folder, WebsiteId, WebsiteMeta, WebsiteMetaFileContent, ASSETS_FOLDER,
-    PUBLIC_FOLDER, WEBSITE_DATA_FILE, WEBSITE_META_DATA_FILE,
+    WEBSITE_DATA_FILE, WEBSITE_META_DATA_FILE,
 };
 use crate::said::{self, Said};
 
@@ -87,15 +87,6 @@ fn resolved(path: &Path) -> PathBuf {
 /// nothing here can lead out of the data path.
 pub fn website_path(data_path: &Path, website_id: &WebsiteId) -> PathBuf {
     data_path.join(website_id.as_str())
-}
-
-/// Where the published files of a website are, as an address a browser opens
-///
-/// These are the files the editor generated, not the website that gets built
-/// out of them.
-pub fn published_files_url(data_path: &Path, website_id: &WebsiteId) -> String {
-    let website = website_path(data_path, website_id);
-    folder_url(&website.join(PUBLIC_FOLDER)).unwrap_or_default()
 }
 
 /// The `file://` address of a folder

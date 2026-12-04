@@ -28,7 +28,7 @@ use crate::integrations::integration::{
 };
 use crate::integrations::Loading;
 use crate::locales::{in_words, key, CHANGED_ELSEWHERE, REFUSED_BY_HOST, SEND_FAILED};
-use silex_server::message::{self, Button, FILES_ON_THIS_COMPUTER};
+use silex_server::message::{self, Button};
 use silex_server::said::Said;
 
 const LOOKING_FOR_THE_BUILD: Duration = Duration::from_secs(5);
@@ -692,16 +692,6 @@ impl silex_server::Actions for SilexActions {
 
         job.step("Your website is written on this computer");
 
-        // On the disk already, so there is something to open while the rest
-        // happens
-        // An id the storage refuses leaves the button without an address, and
-        // a button without an address is not shown
-        let files_url = website_id
-            .parse()
-            .map(|website_id| silex_server::published_files_url(&self.data_path, &website_id))
-            .unwrap_or_default();
-        let on_this_computer = || Button::secondary(FILES_ON_THIS_COMPUTER, &files_url);
-
         job.step("Looking for where your website is kept");
         let Some(hosting) =
             crate::integrations::snapshot(&self.integrations).host(hosting_id, &site)
@@ -709,7 +699,7 @@ impl silex_server::Actions for SilexActions {
             job.succeeded(message::explained(
                 "Your website is written on this computer.",
                 "No integration on this computer publishes it there: your website stays on this computer.",
-                &[on_this_computer()],
+                &[],
             ));
             return;
         };
@@ -726,7 +716,7 @@ impl silex_server::Actions for SilexActions {
             job.failed(message::explained(
                 refusal.sentence,
                 refusal.why,
-                &[Button::secondary(label, url), on_this_computer()],
+                &[Button::secondary(label, url)],
             ));
             return;
         }
@@ -741,7 +731,7 @@ impl silex_server::Actions for SilexActions {
                     &|step| job.step(step),
                     &|said| {
                         let sentence = in_words(&said).unwrap_or_default();
-                        job.progress(message::told(&sentence, &[on_this_computer()]));
+                        job.progress(message::told(&sentence, &[]));
                     },
                 );
                 // Only a push takes the saves along
@@ -780,11 +770,11 @@ impl silex_server::Actions for SilexActions {
                     job.detail(detail.clone());
                 }
                 job.failed(match in_words(&failure) {
-                    Some(sentence) => message::told(&sentence, &[on_this_computer()]),
+                    Some(sentence) => message::told(&sentence, &[]),
                     None => message::explained(
                         &format!("Silex could not send your website to {}.", repo),
                         &failure.to_string(),
-                        &[on_this_computer()],
+                        &[],
                     ),
                 });
             }
@@ -794,7 +784,7 @@ impl silex_server::Actions for SilexActions {
             }) => job.succeeded(message::explained(
                 &format!("Your website is sent to {}.", repo),
                 &format!("Silex cannot tell whether {} built it: {}", host, why),
-                &[on_this_computer()],
+                &[],
             )),
             // The website is taken but nobody is signed in, so there is no way
             // to ask what its build did
@@ -806,10 +796,10 @@ impl silex_server::Actions for SilexActions {
                         "Silex cannot tell whether {} built it, because nobody is signed in there. Sign in with the {} command to see the build and the address of your website.",
                         host, program
                     ),
-                    &[on_this_computer()],
+                    &[],
                 ))
             }
-            Ok(sent) => watch(job, &site, options, &sent, &files_url),
+            Ok(sent) => watch(job, &site, options, &sent),
         }
     }
 
@@ -846,26 +836,20 @@ impl SilexActions {
 ///
 /// The website is live when the host says its build worked, not when a push
 /// returned.
-fn watch(job: &Job, site: &Path, options: &PublicationOptions, sent: &Sent, files: &str) {
+fn watch(job: &Job, site: &Path, options: &PublicationOptions, sent: &Sent) {
     let host = sent.host.as_str();
     let ask = || sent.integration.build(&sent.cli, site, &sent.prepared);
     let address = || sent.integration.address(&sent.cli, site, options);
     let waiting = |build_url: &str| {
         message::told(
             &format!("Waiting for a build machine on {}", host),
-            &[
-                Button::secondary("See the build", build_url),
-                Button::secondary(FILES_ON_THIS_COMPUTER, files),
-            ],
+            &[Button::secondary("See the build", build_url)],
         )
     };
     let building = |build_url: &str| {
         message::told(
             &format!("Building your website on {}", host),
-            &[
-                Button::secondary("See the build", build_url),
-                Button::secondary(FILES_ON_THIS_COMPUTER, files),
-            ],
+            &[Button::secondary("See the build", build_url)],
         )
     };
     let build_url = sent.build_url.clone().unwrap_or_default();
@@ -890,23 +874,17 @@ fn watch(job: &Job, site: &Path, options: &PublicationOptions, sent: &Sent, file
                         "Silex cannot follow builds on {}, so check there that it worked.",
                         host
                     ),
-                    &[
-                        Button::secondary("See the builds", &build_url),
-                        Button::secondary(FILES_ON_THIS_COMPUTER, files),
-                    ],
+                    &[Button::secondary("See the builds", &build_url)],
                 ))
             }
             Ok(Build::Refused(why)) => {
                 return job.failed(message::explained(
                     &format!("{} did not build your website.", host),
                     &why,
-                    &[
-                        Button::secondary(
-                            "Repository settings",
-                            sent.settings_url.as_deref().unwrap_or_default(),
-                        ),
-                        Button::secondary(FILES_ON_THIS_COMPUTER, files),
-                    ],
+                    &[Button::secondary(
+                        "Repository settings",
+                        sent.settings_url.as_deref().unwrap_or_default(),
+                    )],
                 ))
             }
             Ok(Build::NotStarted) => answered = true,
@@ -938,7 +916,6 @@ fn watch(job: &Job, site: &Path, options: &PublicationOptions, sent: &Sent, file
                 ),
                 &[
                     Button::secondary("See the build", &build_url),
-                    Button::secondary(FILES_ON_THIS_COMPUTER, files),
                 ],
             ));
         }
@@ -946,7 +923,7 @@ fn watch(job: &Job, site: &Path, options: &PublicationOptions, sent: &Sent, file
             // Never once got an answer: the host could not be asked, which is
             // not it having built nothing
             let never_answered = if answered { None } else { could_not_ask };
-            return nothing_built_it(job, host, sent, files, never_answered);
+            return nothing_built_it(job, host, sent, never_answered);
         }
         std::thread::sleep(LOOKING_FOR_THE_BUILD);
     };
@@ -970,10 +947,10 @@ fn watch(job: &Job, site: &Path, options: &PublicationOptions, sent: &Sent, file
                     reason
                         .as_deref()
                         .unwrap_or("Read the build to see what went wrong, then publish again."),
-                    &[
-                        Button::secondary("See the build", url.as_deref().unwrap_or(&build_url)),
-                        Button::secondary(FILES_ON_THIS_COMPUTER, files),
-                    ],
+                    &[Button::secondary(
+                        "See the build",
+                        url.as_deref().unwrap_or(&build_url),
+                    )],
                 ))
             }
             Build::Running(ref url) => job.progress(building(url.as_deref().unwrap_or(&build_url))),
@@ -1032,13 +1009,7 @@ fn online(job: &Job, sent: &Sent, website: Option<String>) {
     })
 }
 
-fn nothing_built_it(
-    job: &Job,
-    host: &str,
-    sent: &Sent,
-    files: &str,
-    could_not_ask: Option<String>,
-) {
+fn nothing_built_it(job: &Job, host: &str, sent: &Sent, could_not_ask: Option<String>) {
     let build_url = sent.build_url.as_deref().unwrap_or_default();
     let settings_url = sent.settings_url.as_deref().unwrap_or_default();
 
@@ -1047,10 +1018,7 @@ fn nothing_built_it(
         return job.failed(message::explained(
             &format!("Silex could not ask {} what became of the build.", host),
             "Your website was sent. Check the build yourself to see whether it worked.",
-            &[
-                Button::secondary("See the builds", build_url),
-                Button::secondary(FILES_ON_THIS_COMPUTER, files),
-            ],
+            &[Button::secondary("See the builds", build_url)],
         ));
     }
 
@@ -1060,7 +1028,6 @@ fn nothing_built_it(
         &[
             Button::secondary("Repository settings", settings_url),
             Button::secondary("See the builds", build_url),
-            Button::secondary(FILES_ON_THIS_COMPUTER, files),
         ],
     ))
 }
