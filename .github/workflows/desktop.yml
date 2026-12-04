@@ -393,9 +393,9 @@ jobs:
         working-directory: release
         run: |
           shopt -s nullglob
-          LINUX=( *_amd64.AppImage *.deb *.rpm )
-          [ ${#LINUX[@]} -eq 0 ] && { echo "no Linux artifacts, skipping"; exit 0; }
-          sha256sum "${LINUX[@]}" > SHA256SUMS
+          INSTALLERS=( *_amd64.AppImage *.deb *.rpm *_x64-setup.exe *.dmg )
+          [ ${#INSTALLERS[@]} -eq 0 ] && { echo "no installers, skipping"; exit 0; }
+          sha256sum "${INSTALLERS[@]}" > SHA256SUMS
           INNER="$(find .. -name silex-desktop.sha256 | head -1)"
           [ -n "$INNER" ] && echo "$(cat "$INNER")  silex-desktop [reproducible binary — see https://docs.silex.me/developer/desktop/verifying-releases/]" > SHA256SUMS.inner
           echo "--- SHA256SUMS ---"; cat SHA256SUMS SHA256SUMS.inner 2>/dev/null
