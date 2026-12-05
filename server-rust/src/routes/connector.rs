@@ -144,13 +144,10 @@ async fn list_connectors(
 /// Get the current user
 ///
 /// GET /api/connector/user?type=STORAGE|HOSTING
-async fn get_user(
-    State(state): State<AppState>,
-    Query(query): Query<ConnectorTypeQuery>,
-) -> Json<ConnectorUser> {
+async fn get_user(State(state): State<AppState>) -> Json<ConnectorUser> {
     Json(ConnectorUser {
         name: user_name(),
-        storage: connectors(&state, query.connector_type).await.remove(0),
+        storage: connectors(&state, ConnectorType::Storage).await.remove(0),
     })
 }
 
