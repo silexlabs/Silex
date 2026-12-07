@@ -141,12 +141,13 @@ function stateOnBody(editor: Editor, value: string, name: string, body: Componen
  * This is only useful to build the GraphQL query
  */
 const bodyStateKeys: (keyof Silex11tyPluginWebsiteSettings)[] = [
-  'eleventySeoTitle',
-  'eleventySeoDescription',
-  'eleventyFavicon',
-  'eleventyOGImage',
-  'eleventyOGTitle',
-  'eleventyOGDescription',
+  'lang',
+  'title',
+  'description',
+  'favicon',
+  'og:image',
+  'og:title',
+  'og:description',
   'eleventyPageData',
   'eleventyPermalink',
 ]
@@ -328,68 +329,6 @@ function renderSettingsSection(settings: Silex11tyPluginWebsiteSettings, editor:
           <label class="silex-form__element">URL
             <input type="text" name="eleventyNavigationUrl" .value=${settings.eleventyNavigationUrl ?? ''}/>
           </label>
-        </label>
-        </details>
-        <details class="silex-more"><summary>Override SEO and social settings</summary>
-        <label class="silex-form__element">
-          <h3>SEO</h3>
-          <state-editor
-            id="eleventySeoTitle"
-            name="eleventySeoTitle"
-            .value=${settings.eleventySeoTitle ?? ''}
-            .editor=${editor}
-            .selected=${body}
-          >
-            <label slot="label">Title</label>
-          </state-editor>
-          <state-editor
-            id="eleventySeoDescription"
-            name="eleventySeoDescription"
-            .value=${settings.eleventySeoDescription ?? ''}
-            .editor=${editor}
-            .selected=${body}
-          >
-            <label slot="label">Description</label>
-          </state-editor>
-          <state-editor
-            id="eleventyFavicon"
-            name="eleventyFavicon"
-            .value=${settings.eleventyFavicon ?? ''}
-            .editor=${editor}
-            .selected=${body}
-          >
-            <label slot="label">Favicon</label>
-          </state-editor>
-        </label>
-        <label class="silex-form__element">
-          <h3>Social</h3>
-          <state-editor
-            id="eleventyOGImage"
-            name="eleventyOGImage"
-            .value=${settings.eleventyOGImage ?? ''}
-            .editor=${editor}
-            .selected=${body}
-          >
-            <label slot="label">OG Image</label>
-          </state-editor>
-          <state-editor
-            id="eleventyOGTitle"
-            name="eleventyOGTitle"
-            .value=${settings.eleventyOGTitle ?? ''}
-            .editor=${editor}
-            .selected=${body}
-          >
-            <label slot="label">OG Title</label>
-          </state-editor>
-          <state-editor
-            id="eleventyOGDescription"
-            name="eleventyOGDescription"
-            .value=${settings.eleventyOGDescription ?? ''}
-            .editor=${editor}
-            .selected=${body}
-          >
-            <label slot="label">OG Description</label>
-          </state-editor>
         </label>
         </details>
       </div>

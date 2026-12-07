@@ -17,7 +17,7 @@
 
 import { getPageSlug } from '~/common/page'
 import { ApiConnectorLoggedInPostMessage, ApiConnectorLoginQuery, ApiPublicationPublishBody, ClientSideFile, ClientSideFileType, ConnectorData, ConnectorType, ConnectorUser, JobStatus, Initiator, PublicationData, PublicationJobData, PublicationSettings, WebsiteData, WebsiteFile, WebsiteId, WebsiteSettings } from '~/common/types'
-import { Component, Editor } from 'grapesjs'
+import { Editor } from 'grapesjs'
 import { PublicationUi } from './PublicationUi'
 import { connectorList, getUser, publicationStatus, publish } from '../api'
 import { API_CONNECTOR_LOGIN, API_CONNECTOR_PATH, API_PATH, SILEX_VERSION } from '~/common/constants'
@@ -25,7 +25,6 @@ import { ClientEvent } from '../events'
 import { resetRenderComponents, resetRenderCssRules, transformPermalink, transformFiles, transformPath, renderComponents, renderCssRules } from '../publication-transformers'
 import { hashString } from '../utils'
 import { displayedToStored, isExternalUrl } from '../assetUrl'
-import { t } from '../i18n'
 
 /**
  * @fileoverview Publication manager for Silex
@@ -341,8 +340,6 @@ export class PublicationManager {
       // Get the data to publish, clone the objects because plugins can change it
       const projectData = { ...this.editor.getProjectData() as WebsiteData }
       const siteSettings = { ...this.editor.getModel().get('settings') as WebsiteSettings }
-      // Check for missing SEO tags and warn user
-      this.checkSeoTags(siteSettings)
       let preventDefaultStart = false
       this.editor.trigger(ClientEvent.PUBLISH_START, {projectData, siteSettings, preventDefault: () => preventDefaultStart = true, publicationManager: this })
       if(preventDefaultStart) {
@@ -464,152 +461,11 @@ export class PublicationManager {
     return `<meta name="generator" content="Silex v${ SILEX_VERSION }">`
   }
 
-  /**
-   * Helper function to check if a canonical link exists in the head content
-   * @param headContent - HTML content from head settings
-   * @returns true if canonical link is found
-   */
-  private hasCanonicalLink(headContent: string): boolean {
-    if (!headContent) return false
-    const canonicalPattern = /<link[^>]*rel\s*=\s*["']canonical["'][^>]*>/i
-    return canonicalPattern.test(headContent)
-  }
-
-  /**
-   * Helper function to check if alternate links exist in the head content
-   * @param headContent - HTML content from head settings
-   * @returns true if alternate links are found
-   */
-  private hasAlternateLinks(headContent: string): boolean {
-    if (!headContent) return false
-    const alternatePattern = /<link[^>]*rel\s*=\s*["']alternate["'][^>]*>/i
-    return alternatePattern.test(headContent)
-  }
-
-  /**
-   * Find images which have not been given an alt attribute.
-   * An empty alt attribute is intentional for decorative images and must not
-   * be reported as missing.
-   */
-  private getImagesMissingAlt(component: Component): Component[] {
-    const images: Component[] = []
-
-    const visit = (current: Component) => {
-      const tagName = current.get('tagName')?.toLowerCase()
-      const attributes = current.getAttributes()
-
-      if (tagName === 'img' && !Object.prototype.hasOwnProperty.call(attributes, 'alt')) {
-        images.push(current)
-      }
-
-      current.components().forEach(visit)
-    }
-
-    visit(component)
-    return images
-  }
-
-  /**
-   * Check for missing SEO tags and emit warnings
-   * @param siteSettings - Site settings
-   */
-  private checkSeoTags(siteSettings: WebsiteSettings): void {
-    const pages = this.editor.Pages.getAll()
-
-    // Utility function to get a setting from the page or the site settings
-    const getSetting = (pageSettings: WebsiteSettings, name: string) =>
-      (pageSettings || {})[name] || (siteSettings || {})[name] || ''
-
-    for (const page of pages) {
-      const pageSettings = page.get('settings') as WebsiteSettings || {}
-      const siteHead = siteSettings?.head || ''
-      const pageHead = pageSettings?.head || ''
-      const pageName = page.get('name') || 'Unnamed page'
-      const bodyComponent = page.getMainComponent()
-      const componentId = bodyComponent?.getId()
-      const pageId = page.getId()
-
-      const imagesMissingAlt = bodyComponent ? this.getImagesMissingAlt(bodyComponent) : []
-      for (const img of imagesMissingAlt) {
-        const imgId = img.getId()
-        this.editor.runCommand('notifications:add', {
-          id: `seo-validation-alt-${imgId}`,
-          type: 'warning',
-          message: `Page "${pageName}": Image is missing an alt attribute. Add alt text, or use alt="" for decorative images.`,
-          componentId: imgId,
-          group: 'seo-validation',
-        })
-      }
-
-      // Check for lang attribute
-      const lang = getSetting(pageSettings, 'lang')
-      if (!lang || lang.trim() === '') {
-        this.editor.runCommand('notifications:add', {
-          id: `seo-validation-lang-${pageId}`,
-          type: 'warning',
-          message: t(this.editor, 'Page "{pageName}": Missing lang attribute on &lt;html&gt; tag. This is important for accessibility and SEO.', { pageName }),
-          componentId,
-          group: 'seo-validation'
-        })
-      }
-
-      // Check for title
-      const title = getSetting(pageSettings, 'title')
-      if (!title || title.trim() === '') {
-        this.editor.runCommand('notifications:add', {
-          id: `seo-validation-title-${pageId}`,
-          type: 'warning',
-          message: `Page "${pageName}": Missing &lt;title&gt; tag. This is critical for SEO.`,
-          componentId,
-          group: 'seo-validation'
-        })
-      }
-
-      // Check for description
-      const description = getSetting(pageSettings, 'description')
-      if (!description || description.trim() === '') {
-        this.editor.runCommand('notifications:add', {
-          id: `seo-validation-description-${pageId}`,
-          type: 'warning',
-          message: `Page "${pageName}": Missing meta description. This is important for SEO and search results display.`,
-          componentId,
-          group: 'seo-validation'
-        })
-      }
-
-      // Check for canonical link
-      if (!this.hasCanonicalLink(siteHead) && !this.hasCanonicalLink(pageHead)) {
-        this.editor.runCommand('notifications:add', {
-          id: `seo-validation-canonical-${pageId}`,
-          type: 'warning',
-          message: `Page "${pageName}": Missing canonical link. This helps prevent duplicate content issues.`,
-          componentId,
-          group: 'seo-validation'
-        })
-      }
-
-      // Check for alternate links (hreflang for multilingual sites)
-      if (!this.hasAlternateLinks(siteHead) && !this.hasAlternateLinks(pageHead)) {
-        this.editor.runCommand('notifications:add', {
-          id: `seo-validation-alternate-${pageId}`,
-          type: 'warning',
-          message: `Page "${pageName}": Missing alternate links (hreflang). Consider adding these for multilingual sites.`,
-          componentId,
-          group: 'seo-validation'
-        })
-      }
-    }
-  }
-
   async *getHtmlFilesYield(siteSettings: WebsiteSettings, preventDefault): AsyncGenerator<WebsiteFile | undefined> {
     for (const page of this.editor.Pages.getAll()) {
       // Clone the settings because plugins can change them
       const clonedSiteSettings = { ...siteSettings }
       const pageSettings = { ...page.get('settings') as WebsiteSettings }
-
-      // Utility function to get a setting from the page or the site settings
-      const getSetting = (name: string) =>
-        (pageSettings || {})[name] || (clonedSiteSettings || [])[name] || ''
 
       // Get the content from GrapesJS
       const body = page.getMainComponent()
@@ -631,29 +487,23 @@ export class PublicationManager {
       yield undefined // Yield control to avoid blocking the main thread
 
       // Let plugins transform the data
-      this.editor.trigger(ClientEvent.PUBLISH_PAGE, {
+      const publicationPage = {
         page,
         siteSettings: clonedSiteSettings,
         pageSettings,
+        htmlAttributes: '',
         preventDefault,
         publicationManager: this,
-      })
+      }
+      this.editor.trigger(ClientEvent.PUBLISH_PAGE, publicationPage)
 
-      // Useful data for HTML result
-      // Fall back to the page name when no title is set, at publish time only, so
-      // that the title keeps following the page name if the user renames the page
-      const title = getSetting('title').trim() || (page.get('name') || '').trim()
-      // An empty lang attribute is worse than no lang at all for screen readers,
-      // and we do not want to guess a default language, so omit it when not set
-      const lang = getSetting('lang').trim()
-      const favicon = getSetting('favicon')
       const viewportMeta = this.ensureViewportMeta(clonedSiteSettings?.head || '', pageSettings?.head || '')
       const generatorMeta = this.ensureGeneratorMeta(clonedSiteSettings?.head || '', pageSettings?.head || '')
 
       // Return the HTML file
       yield {
         html: `<!DOCTYPE html>
-<html${lang ? ` lang="${lang}"` : ''}>
+<html${publicationPage.htmlAttributes}>
 <head>
 <meta charset="UTF-8">
 ${viewportMeta}
@@ -661,12 +511,6 @@ ${generatorMeta}
 <link rel="stylesheet" href="${cssPermalink}" />
 ${clonedSiteSettings?.head || ''}
 ${pageSettings?.head || ''}
-${title ? `<title>${title}</title>` : ''}
-${favicon ? `<link rel="icon" href="${favicon}" />` : ''}
-${['description', 'og:title', 'og:description', 'og:image']
-    .filter((prop) => !!getSetting(prop))
-    .map((prop) => `<meta name="${prop}" property="${prop}" content="${getSetting(prop)}"/>`)
-    .join('\n')}
 </head>
 ${htmlContent}
 </html>`,

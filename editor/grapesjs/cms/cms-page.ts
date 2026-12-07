@@ -23,10 +23,11 @@ import { transformPermalink } from '../../publication-transformers'
 import { ssgName, type Problem, type Ssg } from './ssg'
 import { clearRenderCache, renderComponent, withNotification, type TemplateSyntax } from './render'
 import type { Silex11tyPluginWebsiteSettings } from './index'
-import { PAGE_DATA_KEY, PAGE_SIZE_KEY, PERMALINK_KEY, SEO_OVERRIDES, applySeoOverrides, getSettingLabel } from './settings-keys'
+import { PAGE_DATA_KEY, PAGE_SIZE_KEY, PERMALINK_KEY, getSettingLabel } from './settings-keys'
+import { SEO_FIELDS, renderSeo } from './seo'
 import { isPageState } from './states'
 
-const SEO_KEYS: string[] = SEO_OVERRIDES.map(({ key }) => key)
+const SEO_KEYS: string[] = SEO_FIELDS.map(({ key }) => key)
 const COLLECTION_SETTINGS = [PAGE_DATA_KEY, PERMALINK_KEY]
 
 export function getPageData(page: Page): Expression {
@@ -46,7 +47,11 @@ function getDataSettings(page: Page): string[] {
 }
 
 export function isCmsPage(page: Page): boolean {
-  return getPageExpressions(page).length > 0 || getDataSettings(page).length > 0
+  const settings = (page.get('settings') ?? {}) as Silex11tyPluginWebsiteSettings
+  return getPageExpressions(page).length > 0 || getDataSettings(page).length > 0 || SEO_KEYS.some(key => {
+    const expression = toExpression(settings[key])
+    return !!expression?.length && fixedText(expression) === null
+  })
 }
 
 function findPage(editor: Editor, path: string): Page | undefined {
@@ -74,7 +79,7 @@ function checkSupported(page: Page, ssgId: SsgId): Problem[] {
   }
   problems.push(...getDataSettings(page).map(setting => `Page "${name}" uses data in its setting "${getSettingLabel(setting)}", which publishing with ${ssg} does not support yet`))
   const bodyId = getPersistantId(page.getMainComponent())
-  SEO_OVERRIDES.forEach(({ key }) => {
+  SEO_FIELDS.forEach(({ key }) => {
     const expression = toExpression(settings[key]) ?? []
     const where = `its setting "${getSettingLabel(key)}"`
     if (usesDataWithoutSource(expression)) problems.push(`Page "${name}" uses data from no data source in ${where}, which publishing with ${ssg} does not support yet`)
@@ -126,7 +131,7 @@ export function cmsSsg(editor: Editor, { ssgId, syntax, filters, templatePath, c
       const url = transformPermalink(editor, path, ClientSideFileType.HTML, Initiator.HTML)
       return `/static${url.endsWith('/') ? `${url}index.html` : url}`
     },
-    onPage: ({ page, pageSettings }) => withNotification(() => applySeoOverrides(syntax, page, pageSettings), editor, null),
+    onPage: data => withNotification(() => renderSeo(syntax, data), editor, null),
     onData: data => withNotification(() => transformFiles(data), editor, null),
     onEnd: () => {
       clearRenderCache()
