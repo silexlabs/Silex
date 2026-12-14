@@ -26,6 +26,7 @@ import { resetRenderComponents, resetRenderCssRules, transformPermalink, transfo
 import { hashString } from '../utils'
 import { displayedToStored, isExternalUrl } from '../assetUrl'
 import { t } from '../i18n'
+import { hasDynamicPermalink } from './cms/permalink'
 
 /**
  * @fileoverview Publication manager for Silex
@@ -606,7 +607,10 @@ export class PublicationManager {
    * Warn when no page is published at the root of the website, where visitors would get a 404
    */
   private checkHomepage(): void {
-    const hasHomepage = this.editor.Pages.getAll().some(page => {
+    const pages = this.editor.Pages.getAll()
+    // Such a page may be the homepage, we cannot tell before the build
+    if (pages.some(hasDynamicPermalink)) return
+    const hasHomepage = pages.some(page => {
       const url = transformPermalink(this.editor, getPageLink(page.get('name')), ClientSideFileType.HTML, Initiator.HTML)
       return url === '/' || url === '/index.html'
     })
