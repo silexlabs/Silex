@@ -56,8 +56,8 @@ export default (editor: Editor, opts: Partial<NotificationManagerOptions> = {}) 
 
   // Load i18n files
   editor.I18n && editor.I18n.addMessages({
-    en,
-    fr,
+    en: { 'grapesjs-notifications': en },
+    fr: { 'grapesjs-notifications': fr },
     ...options.i18n,
   })
 

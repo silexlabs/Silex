@@ -31,8 +31,8 @@ export default (editor: Editor, opts: Partial<AdvancedSelectorOptions> = {}) => 
 
   if(editor.I18n) {
     editor.I18n.addMessages({
-      en,
-      fr,
+      en: { 'grapesjs-advanced-selector': en },
+      fr: { 'grapesjs-advanced-selector': fr },
       ...options.i18n,
     })
   }

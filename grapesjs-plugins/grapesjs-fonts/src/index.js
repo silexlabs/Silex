@@ -16,9 +16,9 @@ export default (editor, opts = {}) => {
 
   // Load i18n files
   editor.I18n && editor.I18n.addMessages({
-    en,
-    fr,
-    'pt-BR': ptBR,
+    en: { 'grapesjs-fonts': en },
+    fr: { 'grapesjs-fonts': fr },
+    'pt-BR': { 'grapesjs-fonts': ptBR },
     ...options.i18n,
   })
 

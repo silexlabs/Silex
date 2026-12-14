@@ -18,8 +18,8 @@ export default (editor, opts = {}) => {
   }
 
   editor.I18n && editor.I18n.addMessages({
-    en,
-    fr,
+    en: { 'grapesjs-css-variables': en },
+    fr: { 'grapesjs-css-variables': fr },
     ...options.i18n,
   })
 
