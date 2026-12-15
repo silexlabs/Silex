@@ -24,5 +24,6 @@
   "Undo (Ctrl+Z)": "Annuler (Ctrl+Z)",
   "Update and save my website": "Mettre à jour et enregistrer mon site",
   "Update failed": "Échec de la mise à jour",
-  "What's new in Silex {version}": "Nouveautés de Silex {version}"
+  "What's new in Silex {version}": "Nouveautés de Silex {version}",
+  "Your website has no homepage: its main address will show a 404 error. In the settings of the page you want as homepage, set the name to \"index\" or the permalink to \"/\".": "Votre site n'a pas de page d'accueil : son adresse principale affichera une erreur 404. Dans les paramètres de la page que vous voulez comme accueil, mettez « index » comme nom ou « / » comme permalien."
 }
