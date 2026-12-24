@@ -60,6 +60,7 @@ Useful links to get you contributing fast:
 
 - **[Good first issues](https://github.com/silexlabs/Silex/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)** — start here
 - **[Contributing guide](./CONTRIBUTING.md)** — coding standards, PR process, discuss-first rule
+- **[Translate Silex](https://hosted.weblate.org/projects/silex/)** — add or improve a language on Weblate, no code needed
 - **[Community forums](https://community.silex.me)** — ask questions, share ideas
 - **[Chat](https://short.silex.me/chat)** — quick help
 - **[Bug reports](https://github.com/silexlabs/Silex/issues)**
