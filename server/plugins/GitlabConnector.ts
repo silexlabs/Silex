@@ -320,11 +320,11 @@ export default class GitlabConnector implements StorageConnector {
     responseHeaders?: any,
   }): Promise<any> {
     const token = this.getSessionToken(session).token
-    const tokenParam = token ? `access_token=${token.access_token}&` : ''
     const paramsStr = Object.entries(params).map(([k, v]) => `${k}=${encodeURIComponent((v as any).toString())}`).join('&')
-    const url = `${this.options.domain}/${path}?${tokenParam}${paramsStr}`
+    const url = `${this.options.domain}/${path}?${paramsStr}`
     const headers = {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token.access_token}` } : {}),
     }
     if (method === 'GET' && requestBody) {
       console.error('[GitlabConnector] Invalid GET request: GET requests should not have a body', { url, method, body: requestBody, params })
@@ -340,7 +340,6 @@ export default class GitlabConnector implements StorageConnector {
           url,
           method,
           params,
-          session,
         })
       }
       response = await this.fetchWithRetry(url, requestBody && method !== 'GET' ? {
@@ -358,7 +357,6 @@ export default class GitlabConnector implements StorageConnector {
         method,
         body: requestBody,
         params,
-        session,
         stack: e?.stack || new Error().stack,
       })
       throw new ApiError(`Could not reach Gitlab API: ${e.message || e}`, 500)
@@ -413,6 +411,7 @@ export default class GitlabConnector implements StorageConnector {
         const refreshJson = await response.json() as any
         if (response.ok) {
           this.setSessionToken(session, {
+            ...this.getSessionToken(session),
             token: {
               ...token,
               ...refreshJson,
@@ -422,7 +421,7 @@ export default class GitlabConnector implements StorageConnector {
             session,
             path,
             method,
-            requestBody: body as any,
+            requestBody,
             params,
             responseHeaders,
           })
@@ -432,7 +431,6 @@ export default class GitlabConnector implements StorageConnector {
             status: response.status,
             statusText: response.statusText,
             message,
-            refresh_token: token?.refresh_token
           })
           this.logout(session)
           throw new ApiError(`Gitlab API: Could not refresh token (${message})`, response.status)
@@ -473,7 +471,6 @@ export default class GitlabConnector implements StorageConnector {
         params,
         responseText: text,
         error: e,
-        session,
         stack: e?.stack || new Error().stack,
       })
       return text
@@ -488,8 +485,9 @@ export default class GitlabConnector implements StorageConnector {
 
     // Construct the raw URL
     // GET /projects/:id/repository/files/:file_path/raw
-    const rawUrl = `${domain}/api/v4/projects/${projectId}/repository/files/${encodeURIComponent(filePath)}/raw?ref=${branch}&access_token=${token}`
+    const rawUrl = `${domain}/api/v4/projects/${projectId}/repository/files/${encodeURIComponent(filePath)}/raw?ref=${branch}`
     const fileRes = await this.fetchWithRetry(rawUrl, {
+      headers: { Authorization: `Bearer ${token}` },
     })
 
     const contentType = fileRes.headers.get('content-type')
