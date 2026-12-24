@@ -104,8 +104,8 @@
     }
   },
   "dependencies": {
-    "@apollo/client": "^4.3.8",
-    "@fontsource/ubuntu": "^5.3.0",
+    "@apollo/client": "^4.3.12",
+    "@fontsource/ubuntu": "^5.3.1",
     "@fortawesome/fontawesome-free": "7.3.1",
     "body-parser": "2.4.0",
     "component-emitter": "^2.0.0",
@@ -138,7 +138,7 @@
     "node_modules-path": "2.4.0",
     "normalize.css": "8.0.1",
     "object-path": "0.11.8",
-    "sass": "1.108.1",
+    "sass": "2.2.0",
     "serve-static": "2.2.1",
     "specificity": "^1.0.0",
     "uuid": "^14.0.3"
@@ -149,12 +149,12 @@
     "@types/express": "5.0.6",
     "@types/jest": "^30.0.0",
     "@types/node": "26.6.6",
-    "@typescript-eslint/eslint-plugin": "^8.72.2",
-    "@typescript-eslint/parser": "^8.72.2",
+    "@typescript-eslint/eslint-plugin": "^8.76.0",
+    "@typescript-eslint/parser": "^8.76.0",
     "connect-livereload": "^0.6.1",
     "css-loader": "^7.1.5",
-    "eslint": "^10.14.0",
-    "globals": "^17.14.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
     "html-webpack-plugin": "^5.6.8",
     "husky": "^9.1.7",
     "jest": "30.5.2",
@@ -164,11 +164,11 @@
     "nodemon": "3.1.14",
     "npm-run-all": "^4.1.5",
     "npm-watch": "0.13.0",
-    "sass-loader": "^17.1.0",
+    "sass-loader": "^17.2.0",
     "terser-webpack-plugin": "^5.6.1",
     "ts-jest": "29.4.15",
     "ts-loader": "9.6.2",
-    "tsc-alias": "^1.9.10",
+    "tsc-alias": "^1.9.12",
     "typescript": "6.0.3",
     "webpack": "5.112.2",
     "webpack-cli": "7.3.1"
@@ -177,7 +177,8 @@
   "pnpm": {
     "overrides": {
       "brace-expansion@>=4.0.0 <5.0.9": ">=5.0.9",
-      "underscore@<1.13.8": ">=1.13.8"
+      "underscore@<1.13.8": ">=1.13.8",
+      "typescript@>=7.0.0": "6.0.3"
     }
   }
 }

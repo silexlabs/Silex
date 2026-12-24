@@ -63,15 +63,15 @@
     }
   },
   "devDependencies": {
-    "@babel/core": "^8.1.0",
-    "@babel/preset-env": "^8.0.7",
+    "@babel/core": "^8.1.9",
+    "@babel/preset-env": "^8.1.5",
     "@types/jest": "^30.0.0",
     "babel-jest": "^30.5.2",
-    "canvas": "^3.2.3",
+    "canvas": "^3.2.5",
     "grapesjs-cli": "^4.1.3",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
-    "jsdom": "^31.0.0"
+    "jsdom": "^31.3.0"
   },
   "license": "AGPL-3.0-only"
 }
