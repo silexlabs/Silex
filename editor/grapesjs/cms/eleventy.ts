@@ -7,7 +7,7 @@ import { EleventyPluginOptions, Silex11tyPluginWebsiteSettings } from './index'
 import { getPageSlug, getPageUrl } from '~/common/page'
 import type { Ssg } from './ssg'
 import { PAGE_STATE_IDS } from './states'
-import { applySeoOverrides } from './settings-keys'
+import { renderSeo } from './seo'
 import { SHORTCODE_ID } from './blocks'
 import { clearRenderCache, renderComponent, withNotification, type TemplateSyntax } from './render'
 import { ensureLeadingAndTrailingSlash } from './permalink'
@@ -159,8 +159,8 @@ export function getBodyStates(page: Page): string {
   return ''
 }
 
-export function transformPage(editor: Editor, data: { page: Page, siteSettings: WebsiteSettings, pageSettings: Silex11tyPluginWebsiteSettings }): void {
-  applySeoOverrides(liquidSyntax, data.page, data.pageSettings)
+export function transformPage(editor: Editor, data: { page: Page, siteSettings: WebsiteSettings, pageSettings: Silex11tyPluginWebsiteSettings, htmlAttributes: string }): void {
+  renderSeo(liquidSyntax, data)
 }
 
 /**

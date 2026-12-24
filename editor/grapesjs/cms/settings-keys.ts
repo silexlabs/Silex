@@ -15,42 +15,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { Page } from 'grapesjs'
-import { toExpression } from '@silexlabs/grapesjs-data-source'
-import type { WebsiteSettings } from '~/common/types'
-import { EchoContext, type TemplateSyntax } from './render'
 
 // Keys of the page settings in the website data, named before Hugo was a target
 export const PAGE_DATA_KEY = 'eleventyPageData'
 export const PERMALINK_KEY = 'eleventyPermalink'
 export const PAGE_SIZE_KEY = 'eleventyPageSize'
 
-// Expressions of the CMS tab which replace the values of the SEO tab
-export const SEO_OVERRIDES = [
-  { key: 'eleventySeoTitle', target: 'title', context: EchoContext.TEXT },
-  { key: 'eleventySeoDescription', target: 'description', context: EchoContext.ATTRIBUTE },
-  { key: 'eleventyFavicon', target: 'favicon', context: EchoContext.URL },
-  { key: 'eleventyOGImage', target: 'og:image', context: EchoContext.ATTRIBUTE },
-  { key: 'eleventyOGTitle', target: 'og:title', context: EchoContext.ATTRIBUTE },
-  { key: 'eleventyOGDescription', target: 'og:description', context: EchoContext.ATTRIBUTE },
-] as const
-
-export function applySeoOverrides(syntax: TemplateSyntax, page: Page, pageSettings: WebsiteSettings): void {
-  SEO_OVERRIDES.forEach(({ key, target, context }) => {
-    const expression = toExpression((pageSettings as Record<string, unknown>)[key])
-    if (expression?.length) pageSettings[target] = syntax.echo(page.getMainComponent(), expression, context)
-  })
-}
-
 const SETTING_LABELS: Record<string, string> = {
   [PAGE_DATA_KEY]: 'Page data',
   [PERMALINK_KEY]: 'Permalink',
-  eleventySeoTitle: 'SEO title',
-  eleventySeoDescription: 'SEO description',
-  eleventyFavicon: 'Favicon',
-  eleventyOGImage: 'OG image',
-  eleventyOGTitle: 'OG title',
-  eleventyOGDescription: 'OG description',
+
 }
 
 export function getSettingLabel(key: string): string {

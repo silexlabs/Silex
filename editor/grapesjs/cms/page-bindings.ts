@@ -29,12 +29,12 @@ const cmdUnbind = 'pages:cms-unbind'
 const KEYS = {
   collection: 'eleventyPageData',
   permalink: 'eleventyPermalink',
-  title: 'eleventySeoTitle',
-  description: 'eleventySeoDescription',
-  favicon: 'eleventyFavicon',
-  og_image: 'eleventyOGImage',
-  og_title: 'eleventyOGTitle',
-  og_description: 'eleventyOGDescription',
+  title: 'title',
+  description: 'description',
+  favicon: 'favicon',
+  og_image: 'og:image',
+  og_title: 'og:title',
+  og_description: 'og:description',
 }
 const BIND_TO = Object.keys(KEYS)
 export const BINDING_SETTINGS = Object.values(KEYS)
