@@ -47,10 +47,11 @@ function mockGitlab(routes: Route[]) {
   })
 }
 
-function requests(): Array<{ method: string, url: string, body?: any }> {
+function requests(): Array<{ method: string, url: string, authorization: string | null, body?: any }> {
   return fetchMock.mock.calls.map(([input, init]) => ({
     method: init?.method ?? 'GET',
     url: String(input),
+    authorization: new Headers(init?.headers).get('authorization'),
     body: init?.body ? JSON.parse(String(init.body)) : undefined,
   }))
 }
@@ -92,7 +93,7 @@ describe('GitlabConnector forkWebsite on gitlab.com', () => {
       `GET ${DOMAIN}/api/v4/projects/${NEW_PROJECT_ID}`,
     ])
     // Every call is made with the user's token, on gitlab.com
-    calls.forEach(({ url }) => expect(url).toContain(`access_token=${ACCESS_TOKEN}`))
+    calls.forEach(({ authorization }) => expect(authorization).toBe(`Bearer ${ACCESS_TOKEN}`))
     // The fork request is unchanged
     expect(calls[1].body).toEqual({
       name: expect.stringMatching(/^silex_devdocs-template \d{4}-\d{2}-\d{2} [a-z0-9]*$/),
@@ -135,9 +136,9 @@ describe('GitlabConnector forkWebsite on another GitLab instance', () => {
       `GET ${DOMAIN}/api/v4/projects/${NEW_PROJECT_ID}`,
     ])
     // The template is read from gitlab.com anonymously, the user's token never leaves their instance
-    expect(calls[0].url).not.toContain('access_token')
-    expect(calls[1].url).toContain(`access_token=${ACCESS_TOKEN}`)
-    expect(calls[2].url).toContain(`access_token=${ACCESS_TOKEN}`)
+    expect(calls[0].authorization).toBeNull()
+    expect(calls[1].authorization).toBe(`Bearer ${ACCESS_TOKEN}`)
+    expect(calls[2].authorization).toBe(`Bearer ${ACCESS_TOKEN}`)
     // The project is created with the "Repository by URL" import
     expect(calls[1].body).toEqual({
       name: expect.stringMatching(/^silex_devdocs-template \d{4}-\d{2}-\d{2} [a-z0-9]*$/),
@@ -162,5 +163,27 @@ describe('GitlabConnector forkWebsite on another GitLab instance', () => {
     expect(error.message).toMatch('Ask the administrator')
     // Nothing to wait for
     expect(requests().filter(({ url }) => url.startsWith(NEW_PROJECT_URL))).toHaveLength(0)
+  })
+})
+
+describe('GitlabConnector with an expired token', () => {
+  it('sends the same content again once the token is refreshed', async () => {
+    const DOMAIN = 'https://gitlab.com'
+    const FILE_URL = `${DOMAIN}/api/v4/projects/${NEW_PROJECT_ID}/repository/files/index.html`
+    const expiredSession = { gitlab: { userId: 7, token: { access_token: 'old-access', refresh_token: 'old-refresh' } } } as any
+    const answers = [jsonResponse({ message: '401 Unauthorized' }, 401, 'Unauthorized'), jsonResponse({})]
+    mockGitlab([
+      ['PUT', FILE_URL, () => answers.shift()!],
+      ['POST', `${DOMAIN}/oauth/token`, () => jsonResponse({ access_token: 'new-access', refresh_token: 'new-refresh' })],
+    ])
+
+    await createConnector(DOMAIN).updateFile(expiredSession, String(NEW_PROJECT_ID), 'index.html', 'my page')
+
+    const [refused, , retried] = requests()
+    expect(retried.authorization).toBe('Bearer new-access')
+    expect(retried.body).toEqual(refused.body)
+    expect(retried.body.content).toBe('my page')
+    // Without it, listing the websites logs the user out
+    expect(expiredSession.gitlab.userId).toBe(7)
   })
 })
