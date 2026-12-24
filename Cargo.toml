@@ -8,7 +8,7 @@ resolver = "2"
 
 # The desktop app opens the repositories of the server's websites: one version for both
 [workspace.dependencies]
-git2 = { version = "0.21.0", default-features = false }
+git2 = { version = "0.22.0", default-features = false }
 
 # LLVM optimizes the SIMD resizers that Zola's imageproc compiles differently from one build to the next at opt-level 2 and 3
 [profile.release.package.imageproc]

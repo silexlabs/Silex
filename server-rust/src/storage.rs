@@ -1013,7 +1013,7 @@ mod tests {
         repo.remotes()
             .unwrap()
             .iter()
-            .map(|remote| remote.unwrap().unwrap().to_string())
+            .map(|remote| remote.unwrap().to_string())
             .collect()
     }
 

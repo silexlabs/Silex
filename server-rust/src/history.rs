@@ -89,10 +89,7 @@ pub fn drop_the_remotes(site: &Path) -> Result<(), String> {
     for remote in remotes.iter() {
         // A remote left behind is the copy publishing over the website it was
         // copied from
-        match remote.map_err(words_of)? {
-            Some(name) => named.push(name.to_string()),
-            None => return Err("this website has a remote with an unreadable name".to_string()),
-        }
+        named.push(remote.map_err(words_of)?.to_string());
     }
 
     for name in named {
