@@ -14,15 +14,15 @@ use std::sync::atomic::AtomicBool;
 
 use silex_server::PublicationOptions;
 
-use super::common::address::{host_of, is_plain_host};
+use super::common::address::host_of;
 use super::common::git;
 use super::common::install::{Archive, Release};
 use super::common::pipeline::{ensure_pipeline_file, rebase_lines, write_build_files};
-use super::common::remote::{redact, Remote};
-use super::common::run::{self, run, run_fetch, run_waiting, Waiting};
+use super::common::remote::Remote;
+use super::common::run::{self, run, run_change, run_fetch, run_waiting, Waiting};
 use super::integration::{
     silex_tag, Account, AntiFeature, Build, Capacity, Integration, Openness, Prepared,
-    RemoteWebsite, SignIn, Step, SyncError, Synced, Tag, Urls,
+    RemoteWebsite, SignIn, Step, SyncError, Synced, Tag, Urls, SAAS_PREFIX,
 };
 use super::IntegrationState;
 use crate::locales::key;
@@ -33,9 +33,6 @@ use silex_server::said::Said;
 /// Anywhere else the host says nothing on its own, and what glab was signed in
 /// to is what tells a GitLab of one's own from any other forge.
 const GITLAB: &str = "gitlab.com";
-
-/// What the hosted Silex starts the name of the project of a website with
-const SAAS_PREFIX: &str = "silex_";
 
 /// The OAuth applications Silex Labs made for Silex, by server
 ///
@@ -252,14 +249,13 @@ impl Integration for Glab {
         id: &str,
         into: &Path,
     ) -> Result<String, String> {
-        // Asked again rather than taken from the dashboard: any page on
-        // localhost could name another address to copy
-        let (website, url) = projects(cli, account)?
-            .into_iter()
-            .find(|(website, _)| website.id == id)
-            .ok_or_else(|| format!("No Silex website {} on {}", id, account))?;
-        git::clone(&url, into, &credentials(cli, account))?;
-        Ok(website.name)
+        git::clone(
+            projects(cli, account)?,
+            id,
+            account,
+            into,
+            &credentials(cli, account),
+        )
     }
 
     fn has_destination(&self, site: &Path) -> bool {
@@ -270,58 +266,48 @@ impl Integration for Glab {
         if !signed_in_to(account) {
             return Err(Said::raw(format!("glab is not signed in to {}", account)));
         }
-        // Before anything is made on the server, where it would stay
-        if let Some(sent_to) = git::remote_url(site) {
-            return Err(Said::raw(format!(
-                "This website is already sent to {}",
-                redact(&sent_to)
-            )));
-        }
-        // A website made a moment ago has no version yet, and there would be
-        // nothing to send
-        silex_server::version(site, "Create website").map_err(Said::raw)?;
-        // Named as the hosted Silex names them, and private whatever the
-        // server makes by default
-        let said = run_fetch(
-            cli,
-            &std::env::temp_dir(),
-            &[
-                "api",
-                &format!("--hostname={}", account),
-                "-X",
-                "POST",
-                "projects",
-                "-f",
-                &format!("name={}{}", SAAS_PREFIX, name),
-                "-f",
-                "visibility=private",
-            ],
-        )
-        .map_err(|why| {
-            if why.contains("has already been taken") {
-                Said::new(key!(
-                    "A project for a website named “{name}” already exists on {server}. Rename this website, then sync it again."
-                ))
+        git::link(site, || {
+            // Named as the hosted Silex names them, and private whatever the
+            // server makes by default
+            let said = run_change(
+                cli,
+                &std::env::temp_dir(),
+                &[
+                    "api",
+                    &format!("--hostname={}", account),
+                    "-X",
+                    "POST",
+                    "projects",
+                    "-f",
+                    &format!("name={}{}", SAAS_PREFIX, name),
+                    "-f",
+                    "visibility=private",
+                ],
+            )
+            .map_err(|why| {
+                if why.contains("has already been taken") {
+                    git::name_taken(name, account)
+                } else if why.contains("can contain only") {
+                    Said::new(key!(
+                        "GitLab does not accept the name “{name}”. Use a name without special characters, then try again."
+                    ))
                     .with("name", name)
-                    .with("server", account)
-            } else if why.contains("can contain only") {
-                Said::new(key!(
-                    "GitLab does not accept the name “{name}”. Rename this website with letters, digits, dots, dashes or spaces, then sync it again."
-                ))
-                .with("name", name)
-            } else {
-                Said::raw(why)
-            }
+                } else {
+                    Said::raw(why)
+                }
+            })?;
+            let created: serde_json::Value =
+                serde_json::from_str(&said).map_err(|e| Said::raw(format!("{}: {}", e, said)))?;
+            created["http_url_to_repo"]
+                .as_str()
+                .map(String::from)
+                .ok_or_else(|| {
+                    Said::raw(format!(
+                        "GitLab did not say which project it made: {}",
+                        said
+                    ))
+                })
         })?;
-        let created: serde_json::Value =
-            serde_json::from_str(&said).map_err(|e| Said::raw(format!("{}: {}", e, said)))?;
-        let url = created["http_url_to_repo"].as_str().ok_or_else(|| {
-            Said::raw(format!(
-                "GitLab did not say which project it made: {}",
-                said
-            ))
-        })?;
-        git::set_origin(site, url).map_err(Said::raw)?;
         self.push(cli, site, None)
             .map_err(|error| Said::raw(error.to_string()))
     }
@@ -351,27 +337,27 @@ impl Integration for Glab {
         git::sync(site, &config).map_err(|error| signed_out(error, site, &config))
     }
 
-    fn synced(&self, site: &Path) -> Option<Synced> {
-        git::synced(site, self.repo(site))
+    fn synced(&self, cli: &Path, site: &Path) -> Option<Synced> {
+        git::synced(site, self.repo(cli, site))
     }
 
     fn place(&self, site: &Path) -> Option<String> {
-        git::place(site)
+        git::host(site)
     }
 
     fn icon(&self) -> Option<&'static str> {
         Some(GITLAB_LOGO)
     }
 
-    fn answers_for(&self, site: &Path) -> bool {
+    fn answers_for(&self, _cli: &Path, site: &Path) -> bool {
         Remote::of(site).is_some_and(|remote| signed_in_to(&remote.host))
     }
 
-    fn account_of(&self, site: &Path) -> Option<String> {
+    fn account_of(&self, _cli: &Path, site: &Path) -> Option<String> {
         Remote::of(site).map(|remote| remote.host)
     }
 
-    fn missing_account(&self, site: &Path) -> Option<String> {
+    fn missing_account(&self, _cli: &Path, site: &Path) -> Option<String> {
         let host = Remote::of(site)?.host;
         let block = config().and_then(|config| host_block(&config, &host));
         let known = self.servers().contains(&host.as_str()) || block.is_some();
@@ -528,49 +514,23 @@ fn over_https(cli: &Path, site: &Path) -> Vec<String> {
 
 /// The account glab is signed in to on a host, as git asks for it
 fn credentials(cli: &Path, host: &str) -> Vec<String> {
-    // Written into a `-c name=value` of git, where it could move the `=`
-    if !is_plain_host(host) || !signed_in_to(host) {
+    if !signed_in_to(host) {
         return Vec::new();
     }
-    // git hands the helper to a shell
-    let glab = format!("'{}'", cli.display().to_string().replace('\'', r"'\''"));
-    vec![
-        // The helpers of the user would answer first, with a token of their
-        // own, and keep the one of glab once it worked
-        format!("credential.https://{host}.helper="),
-        format!("credential.https://{host}.helper=!{glab} auth git-credential"),
-    ]
+    git::signed_in_by(host, cli, &["auth", "git-credential", "get"])
 }
 
-/// git only says that it got no credentials, or that the host refused them:
-/// a token that expired, was revoked or left the configuration of glab, or a
-/// remote that names another account
+/// The remote can also name another account than the one glab has
 fn signed_out(error: SyncError, site: &Path, config: &[String]) -> SyncError {
-    let SyncError::Other(why) = error else {
-        return error;
-    };
-    if config.is_empty() {
-        return SyncError::Other(why);
+    match error {
+        SyncError::Other(why) if why.contains("doesn't match the one that is configured") => {
+            let host = git::host(site).unwrap_or_default();
+            SyncError::Other(format!(
+                "The address of this website names another account on {host} than the GitLab account you signed in with. Remove that name from the address, or sign in to {host} with that account in Integrations."
+            ))
+        }
+        error => git::signed_out(error, site, config),
     }
-    let host = Remote::of(site)
-        .map(|remote| remote.host)
-        .unwrap_or_default();
-    if why.contains("doesn't match the one that is configured") {
-        return SyncError::Other(format!(
-            "The address of this website names another account on {host} than the GitLab account you signed in with. Remove that name from the address, or sign in to {host} with that account in Integrations."
-        ));
-    }
-    let refused = [
-        "Authentication failed",
-        "could not read Username",
-        "could not read Password",
-    ];
-    if refused.iter().any(|said| why.contains(said)) {
-        return SyncError::Other(format!(
-            "{host} did not accept your GitLab account: it may have expired or been revoked. Sign in to {host} again in Integrations."
-        ));
-    }
-    SyncError::Other(why)
 }
 
 /// Tells glab which OAuth application to sign in to a server other than

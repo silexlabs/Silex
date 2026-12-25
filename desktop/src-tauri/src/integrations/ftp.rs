@@ -134,7 +134,7 @@ impl Integration for Ftp {
     }
 
     // Any website can be sent to a server
-    fn answers_for(&self, _site: &Path) -> bool {
+    fn answers_for(&self, _cli: &Path, _site: &Path) -> bool {
         true
     }
 
@@ -251,7 +251,7 @@ impl Integration for Ftp {
     }
 
     // A server keeps no repository
-    fn repo(&self, _site: &Path) -> Option<String> {
+    fn repo(&self, _cli: &Path, _site: &Path) -> Option<String> {
         None
     }
 

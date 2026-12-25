@@ -93,12 +93,12 @@ impl Integration for Hut {
         git::sync(site, &[])
     }
 
-    fn synced(&self, site: &Path) -> Option<Synced> {
-        git::synced(site, self.repo(site))
+    fn synced(&self, cli: &Path, site: &Path) -> Option<Synced> {
+        git::synced(site, self.repo(cli, site))
     }
 
     fn place(&self, site: &Path) -> Option<String> {
-        git::place(site)
+        git::host(site)
     }
 
     fn icon(&self) -> Option<&'static str> {
@@ -131,12 +131,12 @@ impl Integration for Hut {
         &["version"]
     }
 
-    fn answers_for(&self, site: &Path) -> bool {
+    fn answers_for(&self, _cli: &Path, site: &Path) -> bool {
         Remote::of(site).is_some_and(|remote| is_sourcehut(&remote.host))
     }
 
     /// sourcehut writes the owner with a leading `~`, which `Remote` drops
-    fn repo(&self, site: &Path) -> Option<String> {
+    fn repo(&self, _cli: &Path, site: &Path) -> Option<String> {
         let remote = Remote::of(site)?;
         Some(format!(
             "https://{}/~{}/{}",

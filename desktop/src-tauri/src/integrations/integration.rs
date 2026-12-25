@@ -238,6 +238,9 @@ pub enum SignIn {
     Refused,
 }
 
+/// What the hosted Silex starts the name of the repository of a website with
+pub const SAAS_PREFIX: &str = "silex_";
+
 pub trait Integration: Send + Sync {
     fn program(&self) -> &'static str;
 
@@ -401,7 +404,7 @@ pub trait Integration: Send + Sync {
         false
     }
 
-    /// Make a new place on an account for a website of this computer
+    /// Make a new private place on an account for a website of this computer
     /// that is sent nowhere yet, send the website there and sync with it from
     /// then on
     fn link_website(&self, cli: &Path, account: &str, name: &str, site: &Path) -> Result<(), Said> {
@@ -448,18 +451,18 @@ pub trait Integration: Send + Sync {
     /// Answered from the disk, never from the network: a user waits behind
     /// this. Every integration answering yes that can sync sends the website,
     /// even when two send it to the same remote.
-    fn answers_for(&self, site: &Path) -> bool;
+    fn answers_for(&self, cli: &Path, site: &Path) -> bool;
 
     /// The account a website goes through, among those `accounts` lists
-    fn account_of(&self, site: &Path) -> Option<String> {
-        let _ = site;
+    fn account_of(&self, cli: &Path, site: &Path) -> Option<String> {
+        let _ = (cli, site);
         None
     }
 
     /// Why it does not answer for a website on one of its hosts, when the
     /// account it would need is not on this computer
-    fn missing_account(&self, site: &Path) -> Option<String> {
-        let _ = site;
+    fn missing_account(&self, cli: &Path, site: &Path) -> Option<String> {
+        let _ = (cli, site);
         None
     }
 
@@ -478,10 +481,11 @@ pub trait Integration: Send + Sync {
     /// Where the repository of this website can be read, as a user would open
     /// it
     ///
-    /// Read from the disk alone: a dashboard asks this of every website it
-    /// lists at once, and `urls` costs a program and a round trip each time.
+    /// Never from the network: a dashboard asks this of every website it lists
+    /// at once, and `urls` costs a round trip each time.
     /// None when the website is only on this computer.
-    fn repo(&self, site: &Path) -> Option<String> {
+    fn repo(&self, cli: &Path, site: &Path) -> Option<String> {
+        let _ = cli;
         let remote = Remote::of(site)?;
         Some(format!(
             "https://{}/{}/{}",
@@ -580,8 +584,8 @@ pub trait Integration: Send + Sync {
 
     /// Where a website stands with the place it is sent to, read on this
     /// computer only: the dashboard asks it for every website it shows
-    fn synced(&self, site: &Path) -> Option<Synced> {
-        let _ = site;
+    fn synced(&self, cli: &Path, site: &Path) -> Option<Synced> {
+        let _ = (cli, site);
         None
     }
 

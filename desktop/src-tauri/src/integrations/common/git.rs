@@ -21,11 +21,13 @@ use std::sync::Mutex;
 use git2::{ConfigLevel, ErrorCode, Oid};
 use silex_server::{repository, TEMPLATE_REMOTE};
 
+use super::address::is_plain_host;
 use super::cli;
+use super::remote::{redact, Remote};
 use super::run::{failure, run, run_fetch, run_transfer_verbatim};
 use crate::held::held;
 use crate::integrations::integration::{
-    Integration, Step, StepAction, StepState, SyncError, Synced,
+    Integration, RemoteWebsite, Step, StepAction, StepState, SyncError, Synced,
 };
 use crate::integrations::IntegrationState;
 use crate::locales::{key, AHEAD, BEHIND, DIVERGED, NOT_PUSHED, PUSHED, SYNC};
@@ -272,29 +274,114 @@ pub fn push(site: &Path, tag: Option<&str>, config: &[String]) -> Result<(), Syn
     pushed
 }
 
-/// Copy a repository into a folder that does not exist yet
+/// Copy one of the websites a server listed into a folder that does not exist yet, and answer its name
+///
+/// `listed` gives each website with its address.
+/// The address never comes from the dashboard: any page on localhost could name another.
 ///
 /// `config` is set for this command only, as `name=value`.
-pub fn clone(url: &str, into: &Path, config: &[String]) -> Result<(), String> {
+pub fn clone(
+    listed: Vec<(RemoteWebsite, String)>,
+    id: &str,
+    account: &str,
+    into: &Path,
+    config: &[String],
+) -> Result<String, String> {
+    let (website, url) = listed
+        .into_iter()
+        .find(|(website, _)| website.id == id)
+        .ok_or_else(|| format!("No Silex website {} on {}", id, account))?;
     let git = git_path().ok_or_else(|| {
         "Silex could not find git on this computer, and it is git that copies a website from its host."
             .to_string()
     })?;
     let into = into.to_string_lossy();
-    let args = with_config(config, &["clone", "--end-of-options", url, &into]);
+    let args = with_config(config, &["clone", "--end-of-options", &url, &into]);
     let ran = run_transfer_verbatim(&git, &std::env::temp_dir(), &args)?;
     if ran.failed {
         return Err(failure(&git, &ran));
     }
-    Ok(())
+    Ok(website.name)
 }
 
-/// Send to this repository from now on a website that is sent nowhere yet
-pub fn set_origin(site: &Path, url: &str) -> Result<(), String> {
-    let repo = repository(site).map_err(|e| e.to_string())?;
-    repo.remote("origin", url)
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+/// git signed in to a host by a program, called with `get` for the account it
+/// keeps there
+///
+/// For one command, as its `config`: the terminal of the user keeps working
+/// as it did.
+pub fn signed_in_by(host: &str, program: &Path, get: &[&str]) -> Vec<String> {
+    // Written into a `-c name=value` of git, where it could move the `=`
+    if !is_plain_host(host) {
+        return Vec::new();
+    }
+    // git hands the helper to a shell
+    let quoted = |word: &str| format!("'{}'", word.replace('\'', r"'\''"));
+    let command: Vec<String> = std::iter::once(program.display().to_string().as_str())
+        .chain(get.iter().copied())
+        .map(quoted)
+        .collect();
+    vec![
+        // The helpers of the user would answer first, with a token of their
+        // own, and keep the one of the program once it worked
+        format!("credential.https://{host}.helper="),
+        // git also asks its helpers to store and to erase
+        format!(
+            "credential.https://{host}.helper=!f() {{ test \"$1\" != get || {}; }}; f",
+            command.join(" ")
+        ),
+    ]
+}
+
+/// What git says of a token that expired or was revoked, in words a user can act on
+///
+/// `config` is the one git ran with.
+pub fn signed_out(error: SyncError, site: &Path, config: &[String]) -> SyncError {
+    match error {
+        SyncError::Other(why) if !config.is_empty() && refused_credentials(&why) => {
+            let host = host(site).unwrap_or_default();
+            SyncError::Other(format!(
+                "{host} did not accept your account: the sign-in may have expired or been revoked. Sign in to {host} again in Integrations."
+            ))
+        }
+        error => error,
+    }
+}
+
+fn refused_credentials(why: &str) -> bool {
+    [
+        "Authentication failed",
+        "could not read Username",
+        "could not read Password",
+    ]
+    .iter()
+    .any(|said| why.contains(said))
+}
+
+/// Link a website that is sent nowhere yet to the repository `make` creates
+///
+/// `make` answers the address of that repository.
+pub fn link(site: &Path, make: impl FnOnce() -> Result<String, Said>) -> Result<(), Said> {
+    // Before anything is made on the server, where it would stay
+    if let Some(sent_to) = remote_url(site) {
+        return Err(Said::raw(format!(
+            "This website is already sent to {}",
+            redact(&sent_to)
+        )));
+    }
+    // git sends commits, and a new website has none until its first save
+    silex_server::version(site, "Create website").map_err(Said::raw)?;
+    let url = make()?;
+    repository(site)
+        .and_then(|repo| repo.remote("origin", &url).map(|_| ()))
+        .map_err(|e| Said::raw(e.message()))
+}
+
+pub fn name_taken(name: &str, server: &str) -> Said {
+    Said::new(key!(
+        "A project for a website named “{name}” already exists on {server}. Use another name, then try again."
+    ))
+    .with("name", name)
+    .with("server", server)
 }
 
 /// Fast-forward only: a website that moved on both here and there is left
@@ -327,8 +414,8 @@ pub fn sync(site: &Path, config: &[String]) -> Result<bool, SyncError> {
 }
 
 /// The host of the remote the website is sent to
-pub fn place(site: &Path) -> Option<String> {
-    super::remote::Remote::of(site).map(|remote| remote.host)
+pub fn host(site: &Path) -> Option<String> {
+    Remote::of(site).map(|remote| remote.host)
 }
 
 pub fn synced(site: &Path, repo: Option<String>) -> Option<Synced> {

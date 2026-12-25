@@ -3,7 +3,7 @@ import { ref, shallowRef } from 'vue'
 
 interface Choices {
   legend: string
-  options: { value: string; label: string; tag?: string; detail: string }[]
+  options: { value: string; label: string; tag?: string; detail: string; disabled?: boolean }[]
   initial: string
   /** Under the choices, from the name being typed */
   note: (name: string) => string
@@ -214,13 +214,14 @@ function submit() {
             v-for="option in dialog.choices.options"
             :key="option.value"
             class="choices__option"
-            :class="{ 'choices__option--chosen': choice === option.value }"
+            :class="{ 'choices__option--chosen': choice === option.value, 'choices__option--disabled': option.disabled }"
           >
             <input
               v-model="choice"
               type="radio"
               name="choice"
               :value="option.value"
+              :disabled="option.disabled"
             >
             <span>
               {{ option.label }} <span
@@ -246,6 +247,7 @@ function submit() {
         <button
           type="submit"
           class="button button--primary"
+          :disabled="dialog.choices?.options.some((option) => option.disabled && option.value === choice)"
         >
           {{ dialog.confirmLabel }}
         </button>
@@ -366,6 +368,10 @@ function submit() {
 
 .choices__option--chosen {
   border-color: var(--silex-accent-primary);
+}
+
+.choices__option--disabled {
+  cursor: default;
 }
 
 .choices__option input {

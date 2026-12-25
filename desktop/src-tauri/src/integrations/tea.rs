@@ -9,8 +9,7 @@
 
 //! The Forgejo command line
 
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -23,10 +22,10 @@ use super::common::git;
 use super::common::install::{Archive, Release};
 use super::common::pipeline::{ensure_pipeline_file, rebase_lines, write_build_files};
 use super::common::remote::Remote;
-use super::common::run::{run, run_fetch, run_waiting, Waiting};
+use super::common::run::{run, run_change, run_fetch, run_waiting, Waiting};
 use super::integration::{
-    silex_tag, Account, AntiFeature, Build, Capacity, Integration, Openness, Prepared, SignIn,
-    Step, SyncError, Synced, Tag, Urls,
+    silex_tag, Account, AntiFeature, Build, Capacity, Integration, Openness, Prepared,
+    RemoteWebsite, SignIn, Step, SyncError, Synced, Tag, Urls, SAAS_PREFIX,
 };
 use super::IntegrationState;
 use crate::held::held;
@@ -225,14 +224,13 @@ impl Integration for Tea {
                 Said::raw(why)
             }
         })?;
-        held(&LOGINS).take();
         // One account per server, as with glab
         if let Some(before) = before {
             if let Err(e) = run(cli, &std::env::temp_dir(), &["logout", &before.name]) {
                 tracing::warn!("Could not remove the login before this one: {e}");
             }
-            held(&LOGINS).take();
         }
+        held(&LOGINS).take();
         Ok(host)
     }
 
@@ -255,20 +253,91 @@ impl Integration for Tea {
         }
     }
 
-    fn push(&self, _cli: &Path, site: &Path, tag: Option<&str>) -> Result<(), SyncError> {
-        git::push(site, tag, &[])
+    fn remote_websites(&self, cli: &Path, account: &str) -> Result<Vec<RemoteWebsite>, String> {
+        Ok(repositories(cli, account)?
+            .into_iter()
+            .map(|(website, _)| website)
+            .collect())
     }
 
-    fn sync(&self, _cli: &Path, site: &Path) -> Result<bool, SyncError> {
-        git::sync(site, &[])
+    fn fetch_website(
+        &self,
+        cli: &Path,
+        account: &str,
+        id: &str,
+        into: &Path,
+    ) -> Result<String, String> {
+        git::clone(
+            repositories(cli, account)?,
+            id,
+            account,
+            into,
+            &credentials(cli, account),
+        )
     }
 
-    fn synced(&self, site: &Path) -> Option<Synced> {
-        git::synced(site, self.repo(site))
+    fn has_destination(&self, site: &Path) -> bool {
+        git::remote_name(site).is_some()
+    }
+
+    fn link_website(&self, cli: &Path, account: &str, name: &str, site: &Path) -> Result<(), Said> {
+        let login = signed_in(cli, account)?;
+        git::link(site, || {
+            // Forgejo takes no space in the name of a repository
+            let repo = name.split_whitespace().collect::<Vec<_>>().join("-");
+            let said = run_change(
+                cli,
+                &std::env::temp_dir(),
+                &[
+                    "api",
+                    "--login",
+                    &login.name,
+                    "-X",
+                    "POST",
+                    "user/repos",
+                    "-f",
+                    &format!("name={SAAS_PREFIX}{repo}"),
+                    "-F",
+                    "private=true",
+                ],
+            )?;
+            let created = answer(account, &said)?;
+            if let Some(repository) = created["full_name"].as_str() {
+                return Ok(copied_from(account, repository));
+            }
+            let why = created["message"].as_str().unwrap_or_default();
+            Err(if why.contains("already exists") {
+                git::name_taken(name, account)
+            } else if why.contains("AlphaDashDot") {
+                Said::new(key!(
+                    "{server} does not accept the name “{name}”. Use a name without accents or special characters, then try again."
+                ))
+                .with("name", name)
+                .with("server", account)
+            } else {
+                Said::raw(format!("{account} did not make a repository: {created}"))
+            })
+        })?;
+        self.push(cli, site, None)
+            .map_err(|error| Said::raw(error.to_string()))
+    }
+
+    fn push(&self, cli: &Path, site: &Path, tag: Option<&str>) -> Result<(), SyncError> {
+        let config = over_https(cli, site);
+        git::push(site, tag, &config).map_err(|error| git::signed_out(error, site, &config))
+    }
+
+    fn sync(&self, cli: &Path, site: &Path) -> Result<bool, SyncError> {
+        let config = over_https(cli, site);
+        git::sync(site, &config).map_err(|error| git::signed_out(error, site, &config))
+    }
+
+    fn synced(&self, cli: &Path, site: &Path) -> Option<Synced> {
+        git::synced(site, self.repo(cli, site))
     }
 
     fn place(&self, site: &Path) -> Option<String> {
-        git::place(site)
+        git::host(site)
     }
 
     fn icon(&self) -> Option<&'static str> {
@@ -325,16 +394,31 @@ impl Integration for Tea {
         })
     }
 
-    fn answers_for(&self, site: &Path) -> bool {
-        let Some(remote) = Remote::of(site) else {
-            return false;
-        };
-        if remote.host == CODEBERG {
-            return true;
-        }
-        // Forgejo is not one address: a login for that host is what tells it
-        // from a GitLab or a sourcehut
-        signed_in_to(&remote.host)
+    fn answers_for(&self, cli: &Path, site: &Path) -> bool {
+        login_of(cli, site).is_some()
+    }
+
+    fn account_of(&self, cli: &Path, site: &Path) -> Option<String> {
+        login_of(cli, site)
+            .map(|login| login.host)
+            .or_else(|| Remote::of(site).map(|remote| remote.host))
+    }
+
+    fn missing_account(&self, _cli: &Path, site: &Path) -> Option<String> {
+        let host = Remote::of(site)?.host;
+        (host == CODEBERG).then(|| {
+            format!(
+                "No Forgejo account for {host} on this computer. Sign in to {host} in Integrations."
+            )
+        })
+    }
+
+    // An ssh remote names neither the port of the pages nor, on some servers,
+    // their host
+    fn repo(&self, cli: &Path, site: &Path) -> Option<String> {
+        let host = self.account_of(cli, site)?;
+        let remote = Remote::of(site)?;
+        Some(format!("https://{host}/{}/{}", remote.owner, remote.repo))
     }
 
     fn urls(
@@ -343,23 +427,14 @@ impl Integration for Tea {
         site: &Path,
         _options: &PublicationOptions,
     ) -> Result<Option<Urls>, String> {
-        let Some(remote) = Remote::of(site) else {
+        let Some(repo) = login_of(cli, site).and_then(|_| self.repo(cli, site)) else {
             return Ok(None);
         };
-        if login_for(cli, site, &remote.host)?.is_none() {
-            return Ok(None);
-        }
 
         Ok(Some(Urls {
-            ci: Some(format!(
-                "https://{}/{}/{}/actions",
-                remote.host, remote.owner, remote.repo
-            )),
+            ci: Some(format!("{repo}/actions")),
             // Actions are off by default and turned on there
-            settings: Some(format!(
-                "https://{}/{}/{}/settings/units",
-                remote.host, remote.owner, remote.repo
-            )),
+            settings: Some(format!("{repo}/settings/units")),
             warning: None,
         }))
     }
@@ -405,7 +480,9 @@ impl Integration for Tea {
         let (Some(tag), Some(remote)) = (prepared.tag.as_deref(), Remote::of(site)) else {
             return Ok(Build::Unknown);
         };
-        let repository = repository(cli, site, &remote)?;
+        let repo = format!("repos/{}/{}", remote.owner, remote.repo);
+        let account = self.account_of(cli, site).unwrap_or_default();
+        let repository = api(cli, &account, &[&repo])?;
         if repository["has_actions"] == serde_json::Value::Bool(false) {
             return Ok(Build::Refused(
                 "Actions are turned off for this repository, so nothing built your website. Turn them on in the repository settings, then publish again."
@@ -413,7 +490,13 @@ impl Integration for Tea {
             ));
         }
 
-        Ok(build_of(&runs(cli, site, &remote)?, tag))
+        // Not `tea actions runs list`, which leaves out the address of each
+        // run and the tag it ran on
+        let listed = api(cli, &account, &[&format!("{repo}/actions/runs?limit=20")])?;
+        let Some(runs) = listed["workflow_runs"].as_array() else {
+            return Err(format!("{account} did not list the builds: {listed}"));
+        };
+        Ok(build_of(runs, tag))
     }
 }
 
@@ -435,35 +518,6 @@ fn build_of(runs: &[serde_json::Value], tag: &str) -> Build {
         // running, and whatever Forgejo adds next
         _ => Build::Running(url),
     }
-}
-
-/// The latest runs of this repository
-///
-/// Through the API rather than `tea actions runs list`, which leaves out the
-/// address of each run and the tag it ran on.
-fn runs(cli: &Path, site: &Path, remote: &Remote) -> Result<Vec<serde_json::Value>, String> {
-    let Some(login) = login_for(cli, site, &remote.host)? else {
-        return Err(format!("Not signed in to {}", remote.host));
-    };
-    let said = run(
-        cli,
-        site,
-        &[
-            "api",
-            "--login",
-            &login,
-            &format!(
-                "repos/{}/{}/actions/runs?limit=20",
-                remote.owner, remote.repo
-            ),
-        ],
-    )?;
-    let listed: serde_json::Value = serde_json::from_str(&said)
-        .map_err(|e| format!("Could not read what tea said of the runs: {}", e))?;
-    Ok(listed["workflow_runs"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default())
 }
 
 fn pages_domain(options: &PublicationOptions) -> &str {
@@ -539,92 +593,6 @@ fn website_url(remote: &Remote, options: &PublicationOptions) -> String {
     format!("https://{}.{}/{}/", remote.owner, domain, remote.repo)
 }
 
-fn login_for(cli: &Path, site: &Path, host: &str) -> Result<Option<String>, String> {
-    // Asked again every ten seconds while a publication is followed. Only a
-    // login that was found is kept: signing in while Silex is open has to show.
-    static KNOWN: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
-    if let Some(login) = held(&KNOWN).get(host) {
-        return Ok(Some(login.clone()));
-    }
-
-    let logins = run(cli, site, &["logins", "list", "-o", "json"])?;
-    let logins: Vec<serde_json::Value> = serde_json::from_str(&logins)
-        .map_err(|e| format!("Could not read the logins of tea: {}", e))?;
-    let login = login_named(&logins, host);
-    if let Some(login) = &login {
-        held(&KNOWN).insert(host.to_string(), login.clone());
-    }
-    Ok(login)
-}
-
-fn login_named(logins: &[serde_json::Value], host: &str) -> Option<String> {
-    logins
-        .iter()
-        .find(|login| {
-            login
-                .get("url")
-                .and_then(|url| url.as_str())
-                .and_then(Remote::host_of)
-                .is_some_and(|url_host| url_host == host)
-        })
-        .and_then(|login| login.get("name"))
-        .and_then(|name| name.as_str())
-        .map(String::from)
-}
-
-/// Read from the file rather than asked of the program: this is answered at
-/// every save, and spawning a process there is felt.
-fn signed_in_to(host: &str) -> bool {
-    config_file()
-        .and_then(|file| std::fs::read_to_string(file).ok())
-        .is_some_and(|config| names_the_host(&config, host))
-}
-
-fn config_file() -> Option<PathBuf> {
-    std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .into_iter()
-        .chain(dirs::home_dir().map(|home| home.join(".config")))
-        .map(|folder| folder.join("tea").join("config.yml"))
-        .find(|file| file.is_file())
-}
-
-/// Read line by line rather than parsed: it is the file of another program.
-fn names_the_host(config: &str, host: &str) -> bool {
-    config.lines().any(|line| {
-        let Some((key, value)) = line.split_once(':') else {
-            return false;
-        };
-        let key = key.trim_start().trim_start_matches("- ").trim();
-        let value = value.trim();
-        match key {
-            "url" => Remote::host_of(value).is_some_and(|named| named == host),
-            "ssh_host" => Remote::without_port(value) == host,
-            _ => false,
-        }
-    })
-}
-
-/// The login is named, because without one tea answers about whichever
-/// instance it fell back to.
-fn repository(cli: &Path, site: &Path, remote: &Remote) -> Result<serde_json::Value, String> {
-    let Some(login) = login_for(cli, site, &remote.host)? else {
-        return Err(format!("Not signed in to {}", remote.host));
-    };
-    let said = run(
-        cli,
-        site,
-        &[
-            "api",
-            "--login",
-            &login,
-            &format!("repos/{}/{}", remote.owner, remote.repo),
-        ],
-    )?;
-    serde_json::from_str(&said)
-        .map_err(|e| format!("Could not read what tea said of the repository: {}", e))
-}
-
 static LOGINS: Mutex<Option<(Instant, Vec<Login>)>> = Mutex::new(None);
 
 /// An account tea is signed in to
@@ -685,6 +653,17 @@ fn signed_in(cli: &Path, host: &str) -> Result<Login, String> {
     login_on(cli, host)?.ok_or_else(|| format!("tea is not signed in to {host}"))
 }
 
+/// The login a website goes through
+fn login_of(cli: &Path, site: &Path) -> Option<Login> {
+    let host = Remote::of(site)?.host;
+    logins(cli)
+        .inspect_err(|e| tracing::warn!("Could not ask tea for its logins: {e}"))
+        .ok()?
+        .into_iter()
+        .rev()
+        .find(|login| login.host == host || login.ssh_host == host)
+}
+
 /// tea takes no name twice, and checks a new login with the token of the one
 /// that has its name
 fn free_name(cli: &Path, host: &str) -> Result<String, String> {
@@ -709,7 +688,72 @@ fn api(cli: &Path, account: &str, args: &[&str]) -> Result<serde_json::Value, St
         &std::env::temp_dir(),
         &[&["api", "--login", &login.name], args].concat(),
     )?;
-    serde_json::from_str(&said).map_err(|e| format!("Could not read what {account} said: {e}"))
+    answer(account, &said)
+}
+
+fn answer(account: &str, said: &str) -> Result<serde_json::Value, String> {
+    serde_json::from_str(said).map_err(|e| format!("Could not read what {account} said: {e}"))
+}
+
+fn copied_from(account: &str, repository: &str) -> String {
+    format!("https://{account}/{repository}.git")
+}
+
+/// The websites of the user on a server, with the address each is copied from
+fn repositories(cli: &Path, account: &str) -> Result<Vec<(RemoteWebsite, String)>, String> {
+    let user = signed_in(cli, account)?.user;
+    let mut websites = Vec::new();
+    // 50 at a time or fewer, as the server allows
+    for page in 1..=20 {
+        let listed = api(cli, account, &[&format!("user/repos?limit=50&page={page}")])?;
+        let Some(repositories) = listed.as_array() else {
+            return Err(format!("{account} did not list the repositories: {listed}"));
+        };
+        websites.extend(repositories.iter().filter_map(|repository| {
+            // Those of others the user works on are listed too
+            let theirs = repository["owner"]["login"].as_str() == Some(user.as_str());
+            let name = repository["name"].as_str()?.strip_prefix(SAAS_PREFIX)?;
+            theirs.then_some(())?;
+            let place = repository["full_name"].as_str()?.to_string();
+            let url = copied_from(account, &place);
+            Some((
+                RemoteWebsite {
+                    id: repository["id"].as_u64()?.to_string(),
+                    name: name.to_string(),
+                    place,
+                    changed_at: repository["updated_at"].as_str().map(String::from),
+                    private: repository["private"].as_bool().unwrap_or_default(),
+                },
+                url,
+            ))
+        }));
+        if repositories.is_empty() {
+            break;
+        }
+    }
+    websites.sort_by(|(a, _), (b, _)| b.changed_at.cmp(&a.changed_at));
+    Ok(websites)
+}
+
+/// So that a user without an ssh key can send their website. A remote over
+/// ssh was set by its user, and stays as it is.
+fn over_https(cli: &Path, site: &Path) -> Vec<String> {
+    Remote::of(site)
+        .map(|remote| credentials(cli, &remote.host))
+        .unwrap_or_default()
+}
+
+/// Named, or tea answers with the first login it has on this server
+fn credentials(cli: &Path, host: &str) -> Vec<String> {
+    signed_in(cli, host)
+        .map(|login| {
+            git::signed_in_by(
+                host,
+                cli,
+                &["login", "helper", "get", "--login", &login.name],
+            )
+        })
+        .unwrap_or_default()
 }
 
 #[cfg(test)]

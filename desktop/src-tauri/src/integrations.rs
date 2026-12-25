@@ -175,16 +175,16 @@ impl Integrations {
             options_form: host.integration.options_form(site).map(translated),
             unavailable: None,
         });
-        let wanting_an_account =
-            self.wanting_an_account(Capacity::Deploy, site)
-                .filter_map(|(integration, why)| {
-                    Some(Hosting {
-                        connector_id: integration.id().to_string(),
-                        display_name: integration.account_of(site)?,
-                        options_form: integration.options_form(site).map(translated),
-                        unavailable: Some(why),
-                    })
-                });
+        let wanting_an_account = self.wanting_an_account(Capacity::Deploy, site).filter_map(
+            |(integration, cli, why)| {
+                Some(Hosting {
+                    connector_id: integration.id().to_string(),
+                    display_name: integration.account_of(&cli, site)?,
+                    options_form: integration.options_form(site).map(translated),
+                    unavailable: Some(why),
+                })
+            },
+        );
         available.chain(wanting_an_account).collect()
     }
 
@@ -199,7 +199,7 @@ impl Integrations {
                     cli: cli.clone(),
                     account,
                 };
-                match integration.account_of(site) {
+                match integration.account_of(&cli, site) {
                     Some(account) => vec![host(integration.id().to_string(), account)],
                     None => self.known[integration.id()]
                         .accounts
@@ -224,14 +224,15 @@ impl Integrations {
             .filter(move |integration| integration.capacities().contains(&capacity))
             .filter_map(move |integration| {
                 let cli = self.path_if_used(integration.id())?;
-                (integration.answers_for(site) && self.chose_account_of(integration, site))
-                    .then_some((integration, cli))
+                (integration.answers_for(&cli, site)
+                    && self.chose_account_of(integration, &cli, site))
+                .then_some((integration, cli))
             })
     }
 
     /// Whether the account the website goes through is one the user chose
-    fn chose_account_of(&self, integration: &dyn Integration, site: &Path) -> bool {
-        let Some(account) = integration.account_of(site) else {
+    fn chose_account_of(&self, integration: &dyn Integration, cli: &Path, site: &Path) -> bool {
+        let Some(account) = integration.account_of(cli, site) else {
             return true;
         };
         self.known
@@ -246,23 +247,25 @@ impl Integrations {
         &'a self,
         capacity: Capacity,
         site: &'a Path,
-    ) -> impl Iterator<Item = (&'static dyn Integration, String)> + 'a {
+    ) -> impl Iterator<Item = (&'static dyn Integration, PathBuf, String)> + 'a {
         catalog()
             .into_iter()
             .filter(move |integration| integration.capacities().contains(&capacity))
             // Used or not: a website on a server the user has an account on is
             // told to use it
-            .filter(|integration| self.usable_path(integration.id()).is_some())
-            .filter_map(move |integration| {
-                if !integration.answers_for(site) {
-                    return Some((integration, integration.missing_account(site)?));
+            .filter_map(|integration| Some((integration, self.usable_path(integration.id())?)))
+            .filter_map(move |(integration, cli)| {
+                if !integration.answers_for(&cli, site) {
+                    let why = integration.missing_account(&cli, site)?;
+                    return Some((integration, cli, why));
                 }
-                if self.chose_account_of(integration, site) {
+                if self.chose_account_of(integration, &cli, site) {
                     return None;
                 }
-                let account = integration.account_of(site)?;
+                let account = integration.account_of(&cli, site)?;
                 Some((
                     integration,
+                    cli,
                     format!(
                         "Your {} account on {} is not used in Silex. Choose it in Integrations.",
                         integration.name(),
@@ -587,14 +590,29 @@ fn chosen_account(loading: &Loading, integration: &str, account: &str) -> Result
     }
 }
 
+/// Tells the user to sign in again when the server turned their account down
+fn or_refused(integration: &dyn Integration, cli: &Path, account: &str, why: Said) -> Said {
+    if why.sentence.is_none()
+        && matches!(integration.check_account(cli, account), Ok(SignIn::Refused))
+    {
+        return Said::new(key!(
+            "{server} did not accept your account: the sign-in may have expired or been revoked. Sign in to {server} again in Integrations."
+        ))
+        .with("server", account);
+    }
+    why
+}
+
 pub fn remote_websites(
     loading: &Loading,
     integration: &str,
     account: &str,
-) -> Result<Vec<RemoteWebsite>, String> {
-    chosen_account(loading, integration, account)?;
-    let (integration, cli) = usable(loading, integration)?;
-    integration.remote_websites(&cli, account)
+) -> Result<Vec<RemoteWebsite>, Said> {
+    chosen_account(loading, integration, account).map_err(Said::raw)?;
+    let (integration, cli) = usable(loading, integration).map_err(Said::raw)?;
+    integration
+        .remote_websites(&cli, account)
+        .map_err(|why| or_refused(integration, &cli, account, Said::raw(why)))
 }
 
 pub fn fetch_website(
@@ -603,10 +621,12 @@ pub fn fetch_website(
     account: &str,
     id: &str,
     into: &Path,
-) -> Result<String, String> {
-    chosen_account(loading, integration, account)?;
-    let (integration, cli) = usable(loading, integration)?;
-    integration.fetch_website(&cli, account, id, into)
+) -> Result<String, Said> {
+    chosen_account(loading, integration, account).map_err(Said::raw)?;
+    let (integration, cli) = usable(loading, integration).map_err(Said::raw)?;
+    integration
+        .fetch_website(&cli, account, id, into)
+        .map_err(|why| or_refused(integration, &cli, account, Said::raw(why)))
 }
 
 pub fn has_destination(site: &Path) -> bool {
@@ -624,7 +644,9 @@ pub fn link_website(
 ) -> Result<(), Said> {
     chosen_account(loading, integration, account).map_err(Said::raw)?;
     let (integration, cli) = usable(loading, integration).map_err(Said::raw)?;
-    integration.link_website(&cli, account, name, site)
+    integration
+        .link_website(&cli, account, name, site)
+        .map_err(|why| or_refused(integration, &cli, account, why))
 }
 
 pub fn check_account(loading: &Loading, integration: &str, id: &str) -> Result<SignIn, Said> {

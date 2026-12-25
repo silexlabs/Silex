@@ -15,6 +15,8 @@ import {
   integrationAccounts,
   integrationCatalog,
   translate,
+  trashWebsite,
+  websiteHasRemote,
 } from './api'
 import { i18n } from './i18n'
 import { promptChoice, showError } from './components/AppDialogs.vue'
@@ -40,7 +42,7 @@ export const ANTI_FEATURES: Record<AntiFeature, () => string> = {
   tracking: () => i18n.global.t('Tracks you'),
   proprietaryCloud: () => i18n.global.t('Runs on a proprietary cloud'),
   identityVerification: () => i18n.global.t('May ask to verify your identity'),
-  freeLicenseRequired: () => i18n.global.t('On Codeberg, your content must have a free license'),
+  freeLicenseRequired: () => i18n.global.t('May require a free license for your content'),
 }
 
 /** What the integrations screen and the sidebar share, for as long as the app runs */
@@ -107,12 +109,16 @@ export const placeLabel = (place: Place) => place.account.summary ?? place.accou
 export async function askPlace(options: { title: string; label?: string; value: string; confirmLabel: string }) {
   const { t } = i18n.global
   const key = (place: Place) => accountKey(place.entry.id, place.account.id)
-  const accountsToChoose = places.value.map((place) => ({
-    value: key(place),
-    label: placeLabel(place),
-    tag: place.entry.name,
-    detail: t('Updated each time you save.'),
-  }))
+  const accountsToChoose = places.value.map((place) => {
+    const refused = needsYou(place.entry, place.account)
+    return {
+      value: key(place),
+      label: placeLabel(place),
+      tag: place.entry.name,
+      detail: refused ? t('Sign in again to use it.') : t('Updated each time you save.'),
+      disabled: refused,
+    }
+  })
   const answer = await promptChoice({
     ...options,
     choices: accountsToChoose.length
@@ -121,7 +127,7 @@ export async function askPlace(options: { title: string; label?: string; value: 
           options: options.label
             ? [{ value: '', label: t('Only on this computer'), detail: t('You can sync it later.') }, ...accountsToChoose]
             : accountsToChoose,
-          initial: options.label ? '' : accountsToChoose[0].value,
+          initial: options.label ? '' : (accountsToChoose.find((other) => !other.disabled) ?? accountsToChoose[0]).value,
           note: (name) =>
             options.label
               ? t('If you choose an account, Silex creates a new project there, named silex_{name}. Each time you save, Silex updates it.', { name })
@@ -139,9 +145,22 @@ export async function sendToPlace(place: Place, name: string, websiteId: string)
     await linkWebsite(place.entry.id, place.account.id, name, websiteId)
     return null
   } catch (error) {
+    // The server may have turned the account down since the last check
+    void check(place.entry, place.account)
     return explain(error)
   } finally {
     dismiss(sending)
+  }
+}
+
+/** Removes a website just made, unless its server already has a place for it */
+async function removeNewWebsite(websiteId: string) {
+  try {
+    if (await websiteHasRemote(websiteId)) return false
+    await trashWebsite(websiteId)
+    return true
+  } catch {
+    return false
   }
 }
 
@@ -150,8 +169,11 @@ export async function sendNewWebsite({ name, place }: { name: string; place: Pla
   if (!place) return true
   const failure = await sendToPlace(place, name, websiteId)
   if (failure) {
+    const removed = await removeNewWebsite(websiteId)
     await showError({
-      title: i18n.global.t('“{name}” is on this computer, but Silex could not send it to {server}', { name, server: placeLabel(place) }),
+      title: removed
+        ? i18n.global.t('Silex could not create the website')
+        : i18n.global.t('“{name}” is on this computer, but Silex could not send it to {server}', { name, server: placeLabel(place) }),
       ...failure,
     })
   }
