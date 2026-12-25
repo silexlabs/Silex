@@ -164,11 +164,6 @@ async function signedIn(found: Account[], id: string | null) {
   else await use(entry, account)
 }
 
-async function notSignedIn(error: ReturnType<typeof explain>) {
-  await closeDialog()
-  await showError({ title: t('Silex could not sign you in'), ...error })
-}
-
 async function stopUsing(entry: CatalogEntry, account: Account) {
   try {
     await ask(entry, { kind: 'stopUsing', account: account.id })
@@ -337,7 +332,6 @@ const lineKey = (line: Line) => `${line.entry.id} ${line.account?.id ?? ''}`
     :others="adding.others"
     @chose="chose"
     @done="signedIn"
-    @failed="notSignedIn"
   />
 </template>
 

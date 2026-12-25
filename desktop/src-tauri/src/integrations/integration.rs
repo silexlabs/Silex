@@ -315,6 +315,17 @@ pub trait Integration: Send + Sync {
         Vec::new()
     }
 
+    /// Whether the user has to make an OAuth application on a server not in
+    /// `servers`
+    fn needs_client_id(&self) -> bool {
+        false
+    }
+
+    /// What the user reads while they sign in in their browser
+    fn sign_in_hint(&self) -> &'static str {
+        key!("Finish in your browser. Silex waits for you here.")
+    }
+
     fn accounts(&self, cli: &Path) -> Result<Vec<Account>, Said> {
         let _ = cli;
         Ok(Vec::new())
@@ -331,13 +342,13 @@ pub trait Integration: Send + Sync {
         server: &str,
         client_id: Option<&str>,
         given_up: &AtomicBool,
-        open: &dyn Fn(String),
-    ) -> Result<String, String> {
-        let _ = (cli, server, client_id, given_up, open);
-        Err(format!(
+        on_page: &dyn Fn(String),
+    ) -> Result<String, Said> {
+        let _ = (cli, server, client_id, given_up, on_page);
+        Err(Said::raw(format!(
             "Silex cannot connect an account to {}",
             self.name()
-        ))
+        )))
     }
 
     /// What the user fills in to add an account, for an integration whose
@@ -390,7 +401,7 @@ pub trait Integration: Send + Sync {
         false
     }
 
-    /// Make a new private place on an account for a website of this computer
+    /// Make a new place on an account for a website of this computer
     /// that is sent nowhere yet, send the website there and sync with it from
     /// then on
     fn link_website(&self, cli: &Path, account: &str, name: &str, site: &Path) -> Result<(), Said> {

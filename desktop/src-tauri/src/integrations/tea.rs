@@ -11,18 +11,22 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use silex_server::said::Said;
 use silex_server::{OptionsField, OptionsForm, PublicationOptions, WEBSITE_URL};
 
+use super::common::address::host_of;
 use super::common::git;
+use super::common::install::{Archive, Release};
 use super::common::pipeline::{ensure_pipeline_file, rebase_lines, write_build_files};
 use super::common::remote::Remote;
-use super::common::run::run;
+use super::common::run::{run, run_fetch, run_waiting, Waiting};
 use super::integration::{
-    silex_tag, AntiFeature, Build, Capacity, Integration, Openness, Prepared, Step, SyncError,
-    Synced, Tag, Urls,
+    silex_tag, Account, AntiFeature, Build, Capacity, Integration, Openness, Prepared, SignIn,
+    Step, SyncError, Synced, Tag, Urls,
 };
 use super::IntegrationState;
 use crate::held::held;
@@ -42,6 +46,48 @@ const PAGES_REPO: &str = "pages";
 
 const PIPELINE: &str = ".forgejo/workflows/pages.yml";
 
+/// The tea Silex installs, with the checksums its project published for it
+///
+/// The last there will be: tea was archived in October 2026.
+const RELEASE: Release = Release {
+    version: "0.16.0",
+    archives: &[
+        Archive {
+            os: "linux",
+            arch: "x86_64",
+            url: "https://gitea.com/gitea/tea/releases/download/v0.16.0/tea-0.16.0-linux-amd64",
+            sha256: "9c142c8a0b31485eea2387031c1c404f12b7141075eb4ffbd7ced49441590636",
+            inside: None,
+        },
+        Archive {
+            os: "macos",
+            arch: "x86_64",
+            url: "https://gitea.com/gitea/tea/releases/download/v0.16.0/tea-0.16.0-darwin-amd64",
+            sha256: "792fd7866a79ebb74d6cdbc01af0d8263e1814a0354911cf1e210fbec16f5bfb",
+            inside: None,
+        },
+        Archive {
+            os: "macos",
+            arch: "aarch64",
+            url: "https://gitea.com/gitea/tea/releases/download/v0.16.0/tea-0.16.0-darwin-arm64",
+            sha256: "f7f70f57dac1616d17edc0d010469648222642bf3462e09c05bca26b38f3dfdb",
+            inside: None,
+        },
+        Archive {
+            os: "windows",
+            arch: "x86_64",
+            url:
+                "https://gitea.com/gitea/tea/releases/download/v0.16.0/tea-0.16.0-windows-amd64.exe",
+            sha256: "3f42442c77ed8fee218186376cb2bfdfc52a4d2d5ecbf08c5552a290d3d08fdd",
+            inside: None,
+        },
+    ],
+    max_bytes: 100 * 1024 * 1024,
+};
+
+/// What tea says when nobody signed in within the minute it waits
+const TIMED_OUT: &str = "authentication timed out";
+
 /// The Forgejo logo by Caesar Schinas, CC BY-SA 4.0, without the holes that
 /// vanish at the size of text
 const FORGEJO_LOGO: &str = r#"<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.7773 0c1.6018 0 2.9004 1.2986 2.9004 2.9005s-1.2986 2.9004-2.9004 2.9004c-1.0854 0-2.0315-.596-2.5288-1.4787H12.91c-2.3322 0-4.2272 1.8718-4.2649 4.195l-.0007 2.1175a7.0759 7.0759 0 0 1 4.148-1.4205l.1176-.001 1.3385.0002c.4973-.8827 1.4434-1.4788 2.5288-1.4788 1.6018 0 2.9004 1.2986 2.9004 2.9005s-1.2986 2.9004-2.9004 2.9004c-1.0854 0-2.0315-.596-2.5288-1.4787H12.91c-2.3322 0-4.2272 1.8718-4.2649 4.195l-.0007 2.319c.8827.4973 1.4788 1.4434 1.4788 2.5287 0 1.602-1.2986 2.9005-2.9005 2.9005-1.6018 0-2.9004-1.2986-2.9004-2.9005 0-1.0853.596-2.0314 1.4788-2.5287l-.0002-9.9831c0-3.887 3.1195-7.0453 6.9915-7.108l.1176-.001h1.3385C14.7458.5962 15.692 0 16.7773 0Z"/></svg>"#;
@@ -58,7 +104,7 @@ impl Integration for Tea {
     }
 
     fn summary(&self) -> &'static str {
-        key!("Back up your websites in a repository on Codeberg or another Forgejo server, with the history of every change. Publish them online with Codeberg Pages: free hosting in Germany by a non-profit, and your own domain name if you have one.")
+        key!("Back up your websites in a repository on Codeberg or another Forgejo server, with the history of every change. Publish them online with Codeberg Pages: free hosting in Germany by a non-profit, and your own domain name if you have one. Codeberg relies on volunteers and donations. Its rules ask for a public repository, content under a free license, and no projects mostly coded by AI. <a href='https://codeberg.org/Codeberg/org/src/branch/main/TermsOfUse.md' target='_blank' rel='noopener'>Read the rules</a>. Silex creates a private repository. You can make it public in its settings on the server.")
     }
 
     fn tagline(&self) -> &'static str {
@@ -81,8 +127,8 @@ impl Integration for Tea {
         git::steps_with_cli(
             self,
             state,
-            key!("Silex works with this service through this program."),
-            None,
+            key!("Tea is an open source command line tool for Gitea and Forgejo."),
+            Some("https://gitea.com/gitea/tea"),
         )
     }
 
@@ -98,8 +144,115 @@ impl Integration for Tea {
         "https://gitea.com/gitea/tea#installation"
     }
 
+    fn release(&self) -> Option<&'static Release> {
+        Some(&RELEASE)
+    }
+
+    // The only one Silex was tried with, and the last
+    fn minimum_version(&self) -> Option<&'static str> {
+        Some("0.16")
+    }
+
     fn capacities(&self) -> &'static [Capacity] {
         &[Capacity::Sync, Capacity::Deploy]
+    }
+
+    fn accounts(&self, cli: &Path) -> Result<Vec<Account>, Said> {
+        let mut accounts: Vec<Account> = Vec::new();
+        // The one Silex uses on each server, the last signed in to
+        for login in logins(cli)?.into_iter().rev() {
+            if accounts.iter().all(|account| account.id != login.host) {
+                accounts.push(Account {
+                    name: format!("@{}", login.user),
+                    summary: Some(login.host.clone()),
+                    id: login.host,
+                });
+            }
+        }
+        accounts.reverse();
+        Ok(accounts)
+    }
+
+    fn servers(&self) -> Vec<&'static str> {
+        vec![CODEBERG]
+    }
+
+    // The limit is the one of tea
+    fn sign_in_hint(&self) -> &'static str {
+        key!("Finish in your browser. You have one minute.")
+    }
+
+    /// Every Forgejo knows the OAuth application of tea
+    fn connect(
+        &self,
+        cli: &Path,
+        server: &str,
+        _client_id: Option<&str>,
+        given_up: &AtomicBool,
+        on_page: &dyn Fn(String),
+    ) -> Result<String, Said> {
+        let host = host_of(server, &["https://", "http://"])?;
+        let before = login_on(cli, &host)?;
+        // tea does not always see that no browser opened
+        let heard = |line: &str| {
+            if line.starts_with("https://") {
+                on_page(line.trim().to_string());
+            }
+        };
+        run_waiting(
+            cli,
+            &std::env::temp_dir(),
+            &[
+                "login",
+                "add",
+                "--oauth",
+                "--name",
+                &free_name(cli, &host)?,
+                "--url",
+                &format!("https://{host}"),
+            ],
+            &Waiting {
+                given_up,
+                heard: &heard,
+            },
+        )
+        .map_err(|why| {
+            if why.contains(TIMED_OUT) {
+                Said::new(key!(
+                    "Signing in took more than one minute. If the page did not open, check the server address. Otherwise, try again."
+                ))
+            } else {
+                Said::raw(why)
+            }
+        })?;
+        held(&LOGINS).take();
+        // One account per server, as with glab
+        if let Some(before) = before {
+            if let Err(e) = run(cli, &std::env::temp_dir(), &["logout", &before.name]) {
+                tracing::warn!("Could not remove the login before this one: {e}");
+            }
+            held(&LOGINS).take();
+        }
+        Ok(host)
+    }
+
+    fn disconnect(&self, cli: &Path, id: &str) -> Result<(), Said> {
+        let login = signed_in(cli, id)?;
+        let signed_out = run(cli, &std::env::temp_dir(), &["logout", &login.name]);
+        held(&LOGINS).take();
+        signed_out.map(|_| ()).map_err(Said::raw)
+    }
+
+    fn check_account(&self, cli: &Path, id: &str) -> Result<SignIn, Said> {
+        let user = api(cli, id, &["user"])?;
+        if user["login"].is_string() {
+            return Ok(SignIn::Accepted);
+        }
+        // A server in trouble says nothing in its message
+        match user["message"].as_str() {
+            Some(why) if !why.is_empty() => Ok(SignIn::Refused),
+            _ => Err(Said::raw(format!("{id} answered {user}"))),
+        }
     }
 
     fn push(&self, _cli: &Path, site: &Path, tag: Option<&str>) -> Result<(), SyncError> {
@@ -124,6 +277,8 @@ impl Integration for Tea {
 
     fn options_form(&self, site: &Path) -> Option<OptionsForm> {
         let host = Remote::of(site).map(|remote| remote.host);
+        let on_codeberg =
+            |value: &str| (host.as_deref() == Some(CODEBERG)).then(|| value.to_string());
         Some(OptionsForm {
             title: format!("{} Pages", host.as_deref().unwrap_or("Forgejo")),
             fields: vec![
@@ -131,7 +286,7 @@ impl Integration for Tea {
                     name: PAGES_DOMAIN.to_string(),
                     r#type: "text".to_string(),
                     label: "Pages server domain".to_string(),
-                    value: Some(CODEBERG_PAGES.to_string()),
+                    value: on_codeberg(CODEBERG_PAGES),
                     help: Some(
                         "This is the domain that serves your pages. Codeberg serves them at codeberg.page. Another Forgejo serves them at a domain of its own."
                             .to_string(),
@@ -144,7 +299,7 @@ impl Integration for Tea {
                     name: RUNNER_LABEL.to_string(),
                     r#type: "text".to_string(),
                     label: "Build machine name".to_string(),
-                    value: Some(CODEBERG_RUNNER.to_string()),
+                    value: on_codeberg(CODEBERG_RUNNER),
                     help: Some(
                         "Silex asks a machine on this server to build your website. Codeberg calls its machines codeberg-tiny. On another server the name is different: ask the person who runs it. A wrong name here means your website is never built."
                             .to_string(),
@@ -470,6 +625,93 @@ fn repository(cli: &Path, site: &Path, remote: &Remote) -> Result<serde_json::Va
         .map_err(|e| format!("Could not read what tea said of the repository: {}", e))
 }
 
+static LOGINS: Mutex<Option<(Instant, Vec<Login>)>> = Mutex::new(None);
+
+/// An account tea is signed in to
+#[derive(Clone)]
+struct Login {
+    /// What tea knows it by
+    name: String,
+    /// With its port when it has one
+    host: String,
+    /// Another host than `host` on some servers
+    ssh_host: String,
+    user: String,
+}
+
+/// Held for a moment, because a dashboard asks for every website it lists at
+/// once. No longer than that: signing in in a terminal has to show.
+fn logins(cli: &Path) -> Result<Vec<Login>, String> {
+    if let Some((asked, logins)) = &*held(&LOGINS) {
+        if asked.elapsed() < Duration::from_secs(2) {
+            return Ok(logins.clone());
+        }
+    }
+    let said = run(
+        cli,
+        &std::env::temp_dir(),
+        &["logins", "list", "-o", "json"],
+    )?;
+    let logins = logins_in(&said)?;
+    held(&LOGINS).replace((Instant::now(), logins.clone()));
+    Ok(logins)
+}
+
+fn logins_in(said: &str) -> Result<Vec<Login>, String> {
+    let listed: Vec<serde_json::Value> =
+        serde_json::from_str(said).map_err(|e| format!("Could not read the logins of tea: {e}"))?;
+    Ok(listed
+        .iter()
+        .filter_map(|login| {
+            Some(Login {
+                name: login["name"].as_str()?.to_string(),
+                host: host_of(login["url"].as_str()?, &["https://", "http://"]).ok()?,
+                ssh_host: Remote::without_port(login["ssh_host"].as_str()?).to_string(),
+                user: login["user"].as_str()?.to_string(),
+            })
+        })
+        .collect())
+}
+
+/// The last signed in to, when there are several on this server
+fn login_on(cli: &Path, host: &str) -> Result<Option<Login>, String> {
+    Ok(logins(cli)?
+        .into_iter()
+        .rev()
+        .find(|login| login.host == host))
+}
+
+fn signed_in(cli: &Path, host: &str) -> Result<Login, String> {
+    login_on(cli, host)?.ok_or_else(|| format!("tea is not signed in to {host}"))
+}
+
+/// tea takes no name twice, and checks a new login with the token of the one
+/// that has its name
+fn free_name(cli: &Path, host: &str) -> Result<String, String> {
+    let taken = logins(cli)?;
+    let free = |name: &String| {
+        taken
+            .iter()
+            .all(|login| !login.name.eq_ignore_ascii_case(name))
+    };
+    Ok(std::iter::once(host.to_string())
+        .chain((2..).map(|n| format!("{host}-{n}")))
+        .find(free)
+        .unwrap_or_default())
+}
+
+/// What the API of a server answers, an error of its own included: tea does
+/// not fail on those
+fn api(cli: &Path, account: &str, args: &[&str]) -> Result<serde_json::Value, String> {
+    let login = signed_in(cli, account)?;
+    let said = run_fetch(
+        cli,
+        &std::env::temp_dir(),
+        &[&["api", "--login", &login.name], args].concat(),
+    )?;
+    serde_json::from_str(&said).map_err(|e| format!("Could not read what {account} said: {e}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -487,6 +729,26 @@ mod tests {
             Build::Failed { url: Some(url), .. } if url.ends_with("/runs/7")
         ));
         assert!(matches!(build_of(runs, "_silex_3"), Build::NotStarted));
+    }
+
+    #[test]
+    fn the_logins_of_tea() {
+        let said = r#"[
+            {"name": "codeberg.org", "url": "https://codeberg.org", "ssh_host": "codeberg.org", "user": "ada", "default": "false"},
+            {"name": "work", "url": "https://git.example.org:3000/", "ssh_host": "ssh.example.org:2222", "user": "1234", "default": "true"}
+        ]"#;
+        let logins: Vec<_> = logins_in(said)
+            .unwrap()
+            .into_iter()
+            .map(|login| [login.name, login.host, login.ssh_host, login.user])
+            .collect();
+        assert_eq!(
+            logins,
+            [
+                ["codeberg.org", "codeberg.org", "codeberg.org", "ada"],
+                ["work", "git.example.org:3000", "ssh.example.org", "1234"],
+            ]
+        );
     }
 
     #[test]

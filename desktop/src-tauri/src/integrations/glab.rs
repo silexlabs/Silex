@@ -19,7 +19,7 @@ use super::common::git;
 use super::common::install::{Archive, Release};
 use super::common::pipeline::{ensure_pipeline_file, rebase_lines, write_build_files};
 use super::common::remote::{redact, Remote};
-use super::common::run::{run, run_fetch, run_waiting, Waiting};
+use super::common::run::{self, run, run_fetch, run_waiting, Waiting};
 use super::integration::{
     silex_tag, Account, AntiFeature, Build, Capacity, Integration, Openness, Prepared,
     RemoteWebsite, SignIn, Step, SyncError, Synced, Tag, Urls,
@@ -187,21 +187,28 @@ impl Integration for Glab {
             .collect()
     }
 
+    fn needs_client_id(&self) -> bool {
+        true
+    }
+
     fn connect(
         &self,
         cli: &Path,
         server: &str,
         client_id: Option<&str>,
         given_up: &AtomicBool,
-        open: &dyn Fn(String),
-    ) -> Result<String, String> {
+        on_page: &dyn Fn(String),
+    ) -> Result<String, Said> {
         let host = host_of(server, &["https://", "http://"])?;
         if host != GITLAB {
             make_known(cli, &host, client_id)?;
         }
         let heard = |line: &str| {
             if let Some(page) = line.trim().strip_prefix(COULD_NOT_OPEN) {
-                open(page.to_string());
+                if let Err(e) = run::open_detached(page) {
+                    tracing::warn!("Could not open {}: {}", page, e);
+                }
+                on_page(page.to_string());
             }
         };
         // Without a terminal glab asks nothing, and leaves git alone
@@ -215,6 +222,7 @@ impl Integration for Glab {
             },
         )
         .map(|_| host)
+        .map_err(Said::raw)
     }
 
     fn disconnect(&self, cli: &Path, id: &str) -> Result<(), Said> {

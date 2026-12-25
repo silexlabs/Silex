@@ -28,7 +28,6 @@ use common::cli;
 use common::git;
 use common::install;
 use common::programs;
-use common::run;
 use integration::{
     Account, AntiFeature, Capacity, Integration, Openness, RemoteWebsite, SignIn, Step, Tag,
 };
@@ -130,6 +129,8 @@ pub struct CatalogEntry {
     icon: Option<&'static str>,
     runs_here: bool,
     servers: Vec<&'static str>,
+    needs_client_id: bool,
+    sign_in_hint: &'static str,
     /// Filled in to add an account, in place of signing in in the browser
     account_form: Option<OptionsForm>,
     capacities: &'static [Capacity],
@@ -338,6 +339,8 @@ impl Integrations {
                     icon: integration.icon(),
                     runs_here: integration.runs_here(),
                     servers: integration.servers(),
+                    needs_client_id: integration.needs_client_id(),
+                    sign_in_hint: integration.sign_in_hint(),
                     account_form: integration.account_form(),
                     capacities: integration.capacities(),
                     enabled: !state.accounts.is_empty(),
@@ -518,7 +521,7 @@ pub fn connect(
     integration: &str,
     server: &str,
     client_id: Option<&str>,
-    open: &dyn Fn(String),
+    on_page: &dyn Fn(String),
 ) -> Result<Connected, Said> {
     let (integration, cli) = usable(loading, integration).map_err(Said::raw)?;
     let given_up = Arc::new(AtomicBool::new(false));
@@ -526,13 +529,7 @@ pub fn connect(
         before.store(true, Ordering::Relaxed);
     }
     let _alone = held(&SIGNING_IN);
-    let open = |page: String| {
-        if let Err(e) = run::open_detached(&page) {
-            tracing::warn!("Could not open {}: {}", page, e);
-            open(page);
-        }
-    };
-    let connected = integration.connect(&cli, server, client_id, &given_up, &open);
+    let connected = integration.connect(&cli, server, client_id, &given_up, on_page);
     let mut give_up = held(&GIVE_UP);
     if give_up
         .as_ref()
@@ -543,7 +540,7 @@ pub fn connect(
     drop(give_up);
     let account = match connected {
         Err(_) if given_up.load(Ordering::Relaxed) => None,
-        connected => Some(connected.map_err(Said::raw)?),
+        connected => Some(connected?),
     };
     Ok(Connected {
         accounts: integration.accounts(&cli)?,

@@ -153,7 +153,7 @@ fn located<I: Integration + ?Sized>(integration: &I, data_dir: &Path) -> Option<
 /// Whether the program runs, in a version Silex works with
 pub(crate) fn fits<I: Integration + ?Sized>(integration: &I, path: &Path) -> bool {
     run::run(path, &std::env::temp_dir(), integration.version_args())
-        .is_ok_and(|said| !too_old(integration, &said))
+        .is_ok_and(|said| !too_old(integration, &run::readable(&said)))
 }
 
 /// Whether what the program answered when asked its version is older than

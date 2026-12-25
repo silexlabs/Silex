@@ -40,7 +40,7 @@ export const ANTI_FEATURES: Record<AntiFeature, () => string> = {
   tracking: () => i18n.global.t('Tracks you'),
   proprietaryCloud: () => i18n.global.t('Runs on a proprietary cloud'),
   identityVerification: () => i18n.global.t('May ask to verify your identity'),
-  freeLicenseRequired: () => i18n.global.t('Your content must have a free license'),
+  freeLicenseRequired: () => i18n.global.t('On Codeberg, your content must have a free license'),
 }
 
 /** What the integrations screen and the sidebar share, for as long as the app runs */
@@ -111,7 +111,7 @@ export async function askPlace(options: { title: string; label?: string; value: 
     value: key(place),
     label: placeLabel(place),
     tag: place.entry.name,
-    detail: t('New private project. Updated each time you save.'),
+    detail: t('Updated each time you save.'),
   }))
   const answer = await promptChoice({
     ...options,
@@ -124,8 +124,8 @@ export async function askPlace(options: { title: string; label?: string; value: 
           initial: options.label ? '' : accountsToChoose[0].value,
           note: (name) =>
             options.label
-              ? t('If you choose an account, Silex creates a new private project there, named silex_{name}. Each time you save, Silex updates it. Nothing is public until you publish.', { name })
-              : t('Silex creates a new private project, named silex_{name}, on the account you choose. Then it sends your website there, and again each time you save. Nothing is public until you publish.', { name }),
+              ? t('If you choose an account, Silex creates a new project there, named silex_{name}. Each time you save, Silex updates it.', { name })
+              : t('Silex creates a new project, named silex_{name}, on the account you choose. Then it sends your website there, and again each time you save.', { name }),
         }
       : undefined,
   })

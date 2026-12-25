@@ -104,7 +104,7 @@ pub fn run<'a>(
 /// A program that waits on the user, until they are done or give up
 pub struct Waiting<'a> {
     pub given_up: &'a AtomicBool,
-    /// What the program says while it waits, it says on its error stream
+    /// What the program says while it waits, on either stream
     pub heard: &'a dyn Fn(&str),
 }
 
@@ -390,7 +390,7 @@ fn run_within<'a>(
 
     let start = Instant::now();
     let mut asked_again_after = Duration::from_millis(1);
-    let mut told = 0;
+    let (mut told, mut told_errors) = (0, 0);
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
@@ -403,10 +403,12 @@ fn run_within<'a>(
         }
         if let Some(waiting) = waiting {
             if waiting.given_up.load(Ordering::Relaxed) {
-                stop(&mut child);
+                let _ = child.kill();
+                let _ = child.wait();
                 return Err(format!("{} was stopped", name));
             }
-            told = tell_lines(&stderr, told, waiting.heard);
+            told = tell_lines(&stdout, told, waiting.heard);
+            told_errors = tell_lines(&stderr, told_errors, waiting.heard);
         }
         if start.elapsed() >= timeout {
             stop(&mut child);

@@ -202,9 +202,9 @@ impl SilexActions {
         integration: &str,
         server: &str,
         client_id: Option<&str>,
-        open: &dyn Fn(String),
+        on_page: &dyn Fn(String),
     ) -> Result<crate::integrations::Connected, Said> {
-        crate::integrations::connect(&self.integrations, integration, server, client_id, open)
+        crate::integrations::connect(&self.integrations, integration, server, client_id, on_page)
     }
 
     pub fn add_account(
