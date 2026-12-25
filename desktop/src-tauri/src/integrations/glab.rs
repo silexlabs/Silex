@@ -357,7 +357,7 @@ impl Integration for Glab {
         Remote::of(site).map(|remote| remote.host)
     }
 
-    fn missing_account(&self, _cli: &Path, site: &Path) -> Option<String> {
+    fn missing_account(&self, site: &Path) -> Option<String> {
         let host = Remote::of(site)?.host;
         let block = config().and_then(|config| host_block(&config, &host));
         let known = self.servers().contains(&host.as_str()) || block.is_some();

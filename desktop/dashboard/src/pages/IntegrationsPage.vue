@@ -155,13 +155,18 @@ async function chose(account: Account) {
 async function signedIn(found: Account[], id: string | null) {
   const entry = adding.value?.entry
   const again = adding.value?.account
+  const line = adding.value?.from?.closest('.account-line')
   await closeDialog()
   if (!entry || !id) return
   accounts.value[entry.id] = found
   const account = found.find((other) => other.id === id)
   if (!account) return
-  if (again) await check(entry, account)
-  else await use(entry, account)
+  if (!again) return use(entry, account)
+  await check(entry, account)
+  if (!needsYou(entry, account)) toast(t('{name}: signed in.', { name: account.name }), 'success')
+  // The button that had the focus is gone
+  await nextTick()
+  line?.querySelector<HTMLElement>('.card__more')?.focus()
 }
 
 async function stopUsing(entry: CatalogEntry, account: Account) {

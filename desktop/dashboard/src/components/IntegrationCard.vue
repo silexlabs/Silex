@@ -187,6 +187,7 @@ const ICONS: Record<AntiFeature, string> = {
 
 .integration-card__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--silex-space-2);
   margin-top: auto;
@@ -198,6 +199,7 @@ const ICONS: Record<AntiFeature, string> = {
   background: var(--silex-badge-bg);
   color: var(--silex-badge-text);
   font-size: 12px;
+  white-space: nowrap;
 }
 
 .integration-card__anti {

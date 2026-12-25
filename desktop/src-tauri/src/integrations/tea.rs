@@ -107,7 +107,7 @@ impl Integration for Tea {
     }
 
     fn tagline(&self) -> &'static str {
-        key!("Free hosting in Germany by a non-profit.")
+        key!("Free hosting on Codeberg, or your own server.")
     }
 
     fn tags(&self) -> &'static [Tag] {
@@ -354,10 +354,10 @@ impl Integration for Tea {
                 OptionsField {
                     name: PAGES_DOMAIN.to_string(),
                     r#type: "text".to_string(),
-                    label: "Pages server domain".to_string(),
+                    label: key!("Pages server domain").to_string(),
                     value: on_codeberg(CODEBERG_PAGES),
                     help: Some(
-                        "This is the domain that serves your pages. Codeberg serves them at codeberg.page. Another Forgejo serves them at a domain of its own."
+                        key!("This is the domain that serves your pages. Codeberg serves them at codeberg.page. Another Forgejo serves them at a domain of its own.")
                             .to_string(),
                     ),
                     placeholder: None,
@@ -367,10 +367,10 @@ impl Integration for Tea {
                 OptionsField {
                     name: RUNNER_LABEL.to_string(),
                     r#type: "text".to_string(),
-                    label: "Build machine name".to_string(),
+                    label: key!("Build machine name").to_string(),
                     value: on_codeberg(CODEBERG_RUNNER),
                     help: Some(
-                        "Silex asks a machine on this server to build your website. Codeberg calls its machines codeberg-tiny. On another server the name is different: ask the person who runs it. A wrong name here means your website is never built."
+                        key!("Silex asks a machine on this server to build your website. Codeberg calls its machines codeberg-tiny. On another server the name is different: ask the person who runs it. A wrong name here means your website is never built.")
                             .to_string(),
                     ),
                     placeholder: None,
@@ -380,10 +380,10 @@ impl Integration for Tea {
                 OptionsField {
                     name: WEBSITE_URL.to_string(),
                     r#type: "url".to_string(),
-                    label: "Your own domain".to_string(),
+                    label: key!("Your own domain").to_string(),
                     value: None,
                     help: Some(
-                        "Leave this empty unless you point a domain of your own at your pages. Silex works out the address of your website from the domain above."
+                        key!("Leave this empty unless you point a domain of your own at your pages. Silex works out the address of your website from the domain above.")
                             .to_string(),
                     ),
                     placeholder: Some("https://www.example.com/".to_string()),
@@ -404,7 +404,7 @@ impl Integration for Tea {
             .or_else(|| Remote::of(site).map(|remote| remote.host))
     }
 
-    fn missing_account(&self, _cli: &Path, site: &Path) -> Option<String> {
+    fn missing_account(&self, site: &Path) -> Option<String> {
         let host = Remote::of(site)?.host;
         (host == CODEBERG).then(|| {
             format!(

@@ -378,7 +378,7 @@ pub fn link(site: &Path, make: impl FnOnce() -> Result<String, Said>) -> Result<
 
 pub fn name_taken(name: &str, server: &str) -> Said {
     Said::new(key!(
-        "A project for a website named “{name}” already exists on {server}. Use another name, then try again."
+        "A project for a website named “{name}” already exists on {server}. Change the name of the website, then try again."
     ))
     .with("name", name)
     .with("server", server)

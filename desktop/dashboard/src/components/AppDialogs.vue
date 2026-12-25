@@ -190,6 +190,7 @@ function submit() {
         <input
           v-model="name"
           class="field__input"
+          autocorrect="off"
           :aria-invalid="empty"
           :aria-describedby="empty ? problemId : undefined"
         >

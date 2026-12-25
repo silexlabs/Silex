@@ -375,24 +375,9 @@ fn run_within<'a>(
     }
 
     // What was run is not in the error a user reads, so it has to be here.
-    // This goes to telemetry, so nothing named by the user:
-    // - what comes after `--`
-    // - the value of a `-f name=value`
-    let mut before = "";
-    let options: Vec<&str> = args
-        .iter()
-        .copied()
-        .take_while(|arg| !["--", "--end-of-options"].contains(arg))
-        .map(|arg| match std::mem::replace(&mut before, arg) {
-            "-f" => arg.split('=').next().unwrap_or_default(),
-            _ => arg,
-        })
-        .collect();
-    tracing::info!(
-        program = %program.display(),
-        args = %redact(&options.join(" ")),
-        "running"
-    );
+    // Only `info` goes to telemetry, and the arguments name accounts and websites
+    tracing::info!(program = %program.display(), "running");
+    tracing::debug!(args = %redact(&args.join(" ")), "with");
 
     let name = named(program);
     let mut child = command

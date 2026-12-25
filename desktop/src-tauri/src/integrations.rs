@@ -42,7 +42,6 @@ pub mod integration;
 // Back in the catalog with the other forges
 #[allow(dead_code)]
 mod hut;
-#[allow(dead_code)]
 mod tea;
 
 /// What is known of one integration
@@ -103,8 +102,8 @@ fn translated(form: OptionsForm) -> OptionsForm {
     }
 }
 
-fn catalog() -> [&'static dyn Integration; 2] {
-    [&glab::Glab, &ftp::Ftp]
+fn catalog() -> [&'static dyn Integration; 3] {
+    [&glab::Glab, &tea::Tea, &ftp::Ftp]
 }
 
 fn by_id(id: &str) -> Option<&'static dyn Integration> {
@@ -256,7 +255,7 @@ impl Integrations {
             .filter_map(|integration| Some((integration, self.usable_path(integration.id())?)))
             .filter_map(move |(integration, cli)| {
                 if !integration.answers_for(&cli, site) {
-                    let why = integration.missing_account(&cli, site)?;
+                    let why = integration.missing_account(site)?;
                     return Some((integration, cli, why));
                 }
                 if self.chose_account_of(integration, &cli, site) {

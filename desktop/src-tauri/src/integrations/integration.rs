@@ -461,8 +461,8 @@ pub trait Integration: Send + Sync {
 
     /// Why it does not answer for a website on one of its hosts, when the
     /// account it would need is not on this computer
-    fn missing_account(&self, cli: &Path, site: &Path) -> Option<String> {
-        let _ = (cli, site);
+    fn missing_account(&self, site: &Path) -> Option<String> {
+        let _ = site;
         None
     }
 

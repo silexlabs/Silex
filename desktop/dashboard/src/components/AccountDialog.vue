@@ -67,6 +67,7 @@ async function signIn() {
     return
   }
   const server = typed.value
+  stopped = false
   signingIn.value = server
   page.value = null
   refused.value = null
@@ -441,6 +442,8 @@ function cancel() {
               v-model="address"
               class="field__input"
               autocomplete="off"
+              autocapitalize="off"
+              autocorrect="off"
               :aria-invalid="missing && !typed"
               :aria-describedby="missing && !typed ? `${addressHint} ${problemId}` : addressHint"
             >
