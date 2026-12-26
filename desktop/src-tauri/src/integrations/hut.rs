@@ -23,7 +23,6 @@ use super::integration::{
     silex_tag, Account, AntiFeature, Build, Capacity, Integration, Openness, Prepared, Refusal,
     RemoteWebsite, SignIn, Step, SyncError, Synced, Tag, Urls, SAAS_PREFIX,
 };
-use super::tea::named_base_path;
 use super::IntegrationState;
 use crate::locales::key;
 
@@ -209,12 +208,12 @@ impl Integration for Hut {
 
     fn push(&self, _cli: &Path, site: &Path, tag: Option<&str>) -> Result<(), SyncError> {
         let config = key_for(site);
-        git::push(site, tag, &config).map_err(|error| git::signed_out(error, site, &config))
+        git::push(site, tag, &config).map_err(|error| signed_out(error, site))
     }
 
     fn sync(&self, _cli: &Path, site: &Path) -> Result<bool, SyncError> {
         let config = key_for(site);
-        git::sync(site, &config).map_err(|error| git::signed_out(error, site, &config))
+        git::sync(site, &config).map_err(|error| signed_out(error, site))
     }
 
     fn synced(&self, cli: &Path, site: &Path) -> Option<Synced> {
@@ -371,7 +370,10 @@ impl Integration for Hut {
             .map_err(|why| {
                 // The key still sends the website once the token has expired
                 if refused(&why) {
-                    return Said::raw(git::not_accepted(site));
+                    return Said::new(key!(
+                        "{server} did not accept your account: the sign-in may have expired or been revoked. Sign in to {server} again in Integrations."
+                    ))
+                    .with("server", "SourceHut");
                 }
                 Said::new(key!(
                     "Your website is sent to SourceHut, but its build did not start. Publish again in a moment."
@@ -503,6 +505,16 @@ fn not_accepted(why: String) -> Said {
     }
 }
 
+/// The key of this account is no longer on SourceHut
+fn signed_out(error: SyncError, site: &Path) -> SyncError {
+    match error {
+        SyncError::Other(why) if why.contains("Permission denied (publickey") => {
+            SyncError::Other(git::not_accepted(site))
+        }
+        error => error,
+    }
+}
+
 /// Whether SourceHut turned a token down, or one without the rights needed
 fn refused(why: &str) -> bool {
     why.contains("OAuth") && why.contains("bearer token") || why.contains("Access denied, missing")
@@ -563,12 +575,12 @@ fn submit(
     }
     let key = std::fs::read_to_string(folder.join(rid)).map_err(|e| e.to_string())?;
     let address = address_of(remote, options);
-    let site_host = Remote::host_of(&address)
-        .ok_or_else(|| format!("{address} is not the address of a website"))?;
+    let website = tauri::Url::parse(&address)
+        .map_err(|_| format!("{address} is not the address of a website"))?;
     let manifest = include_str!("pipelines/sourcehut.build.yml")
         .replace("{clone_url}", &clone_url(remote))
-        .replace("{site_host}", &site_host)
-        .replace("{base_path}", &named_base_path(&address))
+        .replace("{site_host}", website.host_str().unwrap_or_default())
+        .replace("{base_path}", &folder_at(&website))
         .replace("{repo_key}", &key.trim().replace('\n', "\n    "));
     // Anybody with its address can read a build that is not private
     let submit = format!(
@@ -669,6 +681,11 @@ fn address_of(remote: &Remote, options: &PublicationOptions) -> String {
         Some(named) => named.to_string(),
         None => default_address(remote),
     }
+}
+
+/// Where the files of a website go, on its domain
+fn folder_at(website: &tauri::Url) -> String {
+    format!("{}/", website.path().trim_end_matches('/'))
 }
 
 /// A folder for each website: pages.sr.ht gives a user a single domain, and

@@ -71,24 +71,6 @@ impl Remote {
         read
     }
 
-    /// The host part of a URL, `https://codeberg.org/x/y` and `git@sr.ht:~x/y`
-    /// alike
-    pub fn host_of(url: &str) -> Option<String> {
-        Remote::parse(url).map(|remote| remote.host).or_else(|| {
-            let rest = url
-                .trim()
-                .split_once("://")
-                .map(|(_, rest)| rest)
-                .unwrap_or(url);
-            let authority = rest.split(['/', ':']).next()?;
-            let host = authority
-                .rsplit_once('@')
-                .map(|(_, h)| h)
-                .unwrap_or(authority);
-            (!host.is_empty()).then(|| host.to_string())
-        })
-    }
-
     /// A host without the ssh port it was given
     pub(in crate::integrations) fn without_port(authority: &str) -> &str {
         match authority.rsplit_once(':') {

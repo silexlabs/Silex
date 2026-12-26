@@ -356,7 +356,6 @@ fn refused_credentials(why: &str) -> bool {
         "Authentication failed",
         "could not read Username",
         "could not read Password",
-        "Permission denied (publickey",
     ]
     .iter()
     .any(|said| why.contains(said))

@@ -569,7 +569,7 @@ fn base_path(remote: Option<&Remote>, options: &PublicationOptions) -> Option<St
 ///
 /// It ends up in build.sh, so anything but plain path characters gives the root
 /// rather than a line of shell.
-pub fn named_base_path(url: &str) -> String {
+fn named_base_path(url: &str) -> String {
     let path = tauri::Url::parse(url)
         .map(|url| url.path().to_string())
         .unwrap_or_default();
