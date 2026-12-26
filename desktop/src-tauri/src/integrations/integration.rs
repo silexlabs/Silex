@@ -266,6 +266,11 @@ pub trait Integration: Send + Sync {
         &[]
     }
 
+    /// What the service asks of those who use it
+    fn rules_url(&self) -> Option<&'static str> {
+        None
+    }
+
     /// The official page on installing the program, when Silex cannot find it
     fn install_url(&self) -> &'static str;
 
