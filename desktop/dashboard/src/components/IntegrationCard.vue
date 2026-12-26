@@ -24,8 +24,8 @@ const ICONS: Record<AntiFeature, string> = {
   tracking: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   proprietaryCloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/>',
   identityVerification: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="12" r="2"/><path d="M14 10h4M14 14h4"/>',
-  freeLicenseRequired: '<path d="M14 2H6v20h12V6z"/><path d="M14 2v4h4"/>',
-  antiAi: '<path d="M12 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="M4 4l16 16"/>',
+  freeLicenseRequired: '<circle cx="12" cy="12" r="10"/><path d="M9 9.2a4 4 0 1 1 0 5.6"/>',
+  antiAi: '<path d="M2 20L8.5 4 15 20M4.5 14.5h8M20.5 4v16"/>',
 }
 </script>
 
@@ -223,8 +223,8 @@ const ICONS: Record<AntiFeature, string> = {
 }
 
 .integration-card__icon svg {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
 }
 
 .integration-card__action {
