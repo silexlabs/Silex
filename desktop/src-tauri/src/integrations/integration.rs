@@ -425,6 +425,10 @@ pub trait Integration: Send + Sync {
         &["--version"]
     }
 
+    fn environment(&self) -> &'static [(&'static str, Option<&'static str>)] {
+        &[]
+    }
+
     /// The oldest version of the program Silex works with, none when any will do
     fn minimum_version(&self) -> Option<&'static str> {
         None

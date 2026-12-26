@@ -26,6 +26,7 @@ use std::time::{Duration, Instant};
 use super::programs;
 use super::remote::redact;
 use crate::held::held;
+use crate::integrations::catalog;
 
 /// How long a program has to answer before it is killed
 const LOCAL: Duration = Duration::from_secs(30);
@@ -325,22 +326,14 @@ fn run_within<'a>(
         .env("NO_COLOR", "1")
         // Programs answer in the language of the user otherwise, and Silex
         // reads what they say
-        .env("LC_ALL", "C")
-        // glab tells GitLab what the user does with it otherwise
-        .env("GLAB_SEND_TELEMETRY", "false")
-        // and writes its update notice in front of the errors Silex shows
-        .env("GLAB_CHECK_UPDATE", "false")
-        // glab prefers them to what the user signed in to Silex with
-        .env_remove("GITLAB_TOKEN")
-        .env_remove("GITLAB_ACCESS_TOKEN")
-        .env_remove("OAUTH_TOKEN")
-        .env_remove("GITLAB_API_HOST")
-        .env_remove("GITLAB_CLIENT_ID")
-        .env_remove("GLAB_IS_OAUTH2")
-        .env_remove("GITLAB_SUBFOLDER")
-        .env_remove("GLAB_API_PROTOCOL")
-        .env_remove("API_PROTOCOL")
-        .env_remove("GITLAB_SSH_HOST");
+        .env("LC_ALL", "C");
+
+    for (name, value) in catalog().iter().flat_map(|one| one.environment()) {
+        match value {
+            Some(value) => command.env(name, value),
+            None => command.env_remove(name),
+        };
+    }
 
     without_appimage_environment(&mut command);
     if login_shell {
