@@ -101,7 +101,7 @@ impl Integration for Glab {
     }
 
     fn tagline(&self) -> &'static str {
-        key!("Free backup and publishing on GitLab.com, or on your own server.")
+        key!("Back up and publish at no cost on GitLab.com, or on your own server.")
     }
 
     fn tags(&self) -> &'static [Tag] {

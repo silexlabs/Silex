@@ -92,9 +92,8 @@ const lines = computed(() => {
 })
 
 const GROUPS: { title: () => string; openness: Openness[] }[] = [
-  { title: () => t('Digital commons and free software'), openness: ['digitalCommons', 'freeSoftware'] },
-  { title: () => t('Open source'), openness: ['openSource'] },
-  { title: () => t('Open core, source available and proprietary'), openness: ['openCore', 'sourceAvailable', 'proprietary'] },
+  { title: () => t('Free/libre'), openness: ['digitalCommons', 'freeSoftware', 'openSource'] },
+  { title: () => t('Non-free/libre'), openness: ['openCore', 'sourceAvailable', 'proprietary'] },
 ]
 
 const groups = computed(() =>
@@ -212,7 +211,7 @@ const lineKey = (line: Line) => `${line.entry.id} ${line.account?.id ?? ''}`
     {{ $t('Integrations') }}
   </h1>
   <p class="page__lead">
-    {{ $t('Publish your websites and back them up to your own accounts. Integrations are programs installed on this computer.') }}
+    {{ $t('Publish your websites and back them up to your own accounts. Each integration uses a program installed on this computer.') }}
   </p>
 
   <p

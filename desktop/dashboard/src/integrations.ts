@@ -25,7 +25,7 @@ import { dismiss, toast } from './components/AppToasts.vue'
 /** Of the service, shown on its card and its page */
 export const OPENNESS: Record<Openness, () => string> = {
   digitalCommons: () => i18n.global.t('Digital commons'),
-  freeSoftware: () => i18n.global.t('Free software'),
+  freeSoftware: () => i18n.global.t('Free/libre software'),
   openSource: () => i18n.global.t('Open source'),
   openCore: () => i18n.global.t('Open core'),
   sourceAvailable: () => i18n.global.t('Source available'),
@@ -42,7 +42,7 @@ export const ANTI_FEATURES: Record<AntiFeature, () => string> = {
   tracking: () => i18n.global.t('Tracks you'),
   proprietaryCloud: () => i18n.global.t('Runs on a proprietary cloud'),
   identityVerification: () => i18n.global.t('May ask to verify your identity'),
-  freeLicenseRequired: () => i18n.global.t('May require a free license for your content'),
+  freeLicenseRequired: () => i18n.global.t('May require a free/libre license for your content'),
   antiAi: () => i18n.global.t('Has anti-AI terms'),
 }
 

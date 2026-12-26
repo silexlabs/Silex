@@ -58,7 +58,7 @@ impl Integration for Hut {
     }
 
     fn tagline(&self) -> &'static str {
-        key!("Backup, and publishing with a paid account.")
+        key!("Back up your websites, and publish them with a paid account.")
     }
 
     fn tags(&self) -> &'static [Tag] {

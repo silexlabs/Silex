@@ -91,7 +91,7 @@ impl Integration for Ftp {
     }
 
     fn tagline(&self) -> &'static str {
-        key!("Publishing to the web host you already have.")
+        key!("Publish to the web host you already have.")
     }
 
     fn tags(&self) -> &'static [Tag] {
@@ -822,7 +822,7 @@ fn failed(host: &str, why: String, otherwise: &'static str) -> Said {
         .because(why);
     }
     let sentence = if said.contains("host key mismatch") {
-        key!("The key of {host} has changed. If this is normal, for example after the server was reinstalled, choose Sign out on this server in Integrations, then add it again.")
+        key!("The key of {host} has changed. If this is normal, for example after the server was reinstalled, find this server in Integrations, choose “Sign out…”, then add it again.")
     } else if said.contains("x509") {
         key!("Silex does not trust the security certificate of {host}.")
     } else if refused(&why) {
@@ -832,7 +832,7 @@ fn failed(host: &str, why: String, otherwise: &'static str) -> Said {
     } else if unreachable {
         key!("Silex could not reach {host}. Check its address and its port.")
     } else if kept_out {
-        key!("{host} did not let Silex connect. Check its address and its port. Some web hosts also only let in the internet addresses you allow in their control panel.")
+        key!("{host} did not let Silex connect. Check its address and its port. Some web hosts only accept connections from the IP addresses you allow in their control panel.")
     } else {
         otherwise
     };
