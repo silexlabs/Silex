@@ -60,7 +60,6 @@ pub enum Openness {
 #[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum AntiFeature {
-    Tracking,
     ProprietaryCloud,
     IdentityVerification,
     FreeLicenseRequired,

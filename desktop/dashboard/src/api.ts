@@ -129,7 +129,7 @@ export type Tag = 'hosting' | 'storage' | 'team'
 export type Openness = 'digitalCommons' | 'freeSoftware' | 'openSource' | 'openCore' | 'sourceAvailable' | 'proprietary'
 
 /** What a user may not want of the service, after the Anti-Features of F-Droid */
-export type AntiFeature = 'tracking' | 'proprietaryCloud' | 'identityVerification' | 'freeLicenseRequired' | 'antiAi'
+export type AntiFeature = 'proprietaryCloud' | 'identityVerification' | 'freeLicenseRequired' | 'antiAi'
 
 /** An integration of the catalog, with what is known of it on this computer */
 export interface CatalogEntry {

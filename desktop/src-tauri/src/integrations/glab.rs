@@ -114,7 +114,6 @@ impl Integration for Glab {
 
     fn anti_features(&self) -> &'static [AntiFeature] {
         &[
-            AntiFeature::Tracking,
             AntiFeature::ProprietaryCloud,
             AntiFeature::IdentityVerification,
         ]

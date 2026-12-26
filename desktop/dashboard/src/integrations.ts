@@ -39,7 +39,6 @@ export const TAGS: Record<Tag, () => string> = {
 }
 
 export const ANTI_FEATURES: Record<AntiFeature, () => string> = {
-  tracking: () => i18n.global.t('Tracks you'),
   proprietaryCloud: () => i18n.global.t('Runs on a proprietary cloud'),
   identityVerification: () => i18n.global.t('May ask to verify your identity'),
   freeLicenseRequired: () => i18n.global.t('May require a free/libre license for your content'),
