@@ -87,15 +87,15 @@ impl Integration for Ftp {
     }
 
     fn summary(&self) -> &'static str {
-        key!("Publish your websites on the server of your web host, with FTP or SFTP. Works with most hosting plans and with the domain name you already have there.")
+        key!("Publish your websites on the server of your web host, with FTP or SFTP. Works with most hosting plans and with the domain name you already have there. It does not back up your websites.")
     }
 
     fn tagline(&self) -> &'static str {
-        key!("Works with most web hosts, FTP or SFTP.")
+        key!("Publishing to the web host you already have.")
     }
 
     fn tags(&self) -> &'static [Tag] {
-        &[Tag::Hosting, Tag::Storage]
+        &[Tag::Hosting]
     }
 
     /// Of the protocol, an open standard: the server of the host is unknown to

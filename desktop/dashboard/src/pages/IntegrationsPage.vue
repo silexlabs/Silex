@@ -314,7 +314,7 @@ const lineKey = (line: Line) => `${line.entry.id} ${line.account?.id ?? ''}`
         </ul>
       </div>
       <p class="integrations__suggest">
-        {{ $t('Missing a program you use?') }}
+        {{ $t('Missing a service you use?') }}
         <ExternalLink
           href="https://roadmap.silex.me/?tags=integrations"
           :name="$t('Suggest an integration')"

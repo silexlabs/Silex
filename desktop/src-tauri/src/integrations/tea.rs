@@ -111,7 +111,7 @@ impl Integration for Tea {
     }
 
     fn tagline(&self) -> &'static str {
-        key!("Free hosting on Codeberg, or your own server.")
+        key!("Free backup and publishing on Codeberg, or on your own server.")
     }
 
     fn tags(&self) -> &'static [Tag] {

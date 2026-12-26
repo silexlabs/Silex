@@ -58,7 +58,7 @@ impl Integration for Hut {
     }
 
     fn tagline(&self) -> &'static str {
-        key!("Paid hosting in the Netherlands.")
+        key!("Backup, and publishing with a paid account.")
     }
 
     fn tags(&self) -> &'static [Tag] {
@@ -239,7 +239,7 @@ impl Integration for Hut {
                 label: key!("Website address").to_string(),
                 value: Remote::of(site).map(|remote| default_address(&remote)),
                 help: Some(
-                    key!("This is the address pages.sr.ht serves your website at. It is your site on sr.ht, or a domain of your own. SourceHut builds websites only for paid accounts.")
+                    key!("The address of your website on SourceHut Pages: the one suggested here, on srht.site, or your own domain. SourceHut builds websites only for paid accounts.")
                         .to_string(),
                 ),
                 placeholder: None,
@@ -376,7 +376,7 @@ impl Integration for Hut {
                     .with("server", "SourceHut");
                 }
                 Said::new(key!(
-                    "Your website is sent to SourceHut, but its build did not start. Publish again in a moment."
+                    "Your website was sent to SourceHut, but its build did not start. Publish again in a moment."
                 ))
                 .because(why)
             })
