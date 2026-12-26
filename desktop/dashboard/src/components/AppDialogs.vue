@@ -348,6 +348,7 @@ function submit() {
 }
 
 .choices__legend {
+  width: max-content;
   margin-bottom: var(--silex-space-2);
   padding: 0;
   font-weight: 500;
