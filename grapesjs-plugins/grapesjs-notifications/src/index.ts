@@ -1,6 +1,6 @@
 import { Editor } from 'grapesjs'
-import en from './locale/en.json'
-import fr from './locale/fr.json'
+import en from './locales/en.json'
+import fr from './locales/fr.json'
 import {
   NotificationManager,
   NotificationManagerOptions,

@@ -1,9 +1,9 @@
 import { fontsDialogPlugin } from './fonts.js'
 import commands from './commands.js'
 import { registerCapabilities } from './capabilities.js'
-import en from './locale/en.json'
-import fr from './locale/fr.json'
-import ptBR from './locale/pt-BR.json'
+import en from './locales/en.json'
+import fr from './locales/fr.json'
+import ptBR from './locales/pt-BR.json'
 
 export default (editor, opts = {}) => {
 

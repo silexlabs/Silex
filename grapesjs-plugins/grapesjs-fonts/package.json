@@ -19,7 +19,7 @@
   },
   "scripts": {
     "start": "grapesjs-cli serve",
-    "build": "grapesjs-cli build --patch=false --localePath=.no-locale",
+    "build": "grapesjs-cli build --patch=false",
     "lint": "eslint src"
   },
   "keywords": [
