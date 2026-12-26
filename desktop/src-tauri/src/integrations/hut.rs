@@ -66,7 +66,7 @@ impl Integration for Hut {
     }
 
     fn openness(&self) -> Openness {
-        Openness::OpenSource
+        Openness::FreeSoftware
     }
 
     fn anti_features(&self) -> &'static [AntiFeature] {

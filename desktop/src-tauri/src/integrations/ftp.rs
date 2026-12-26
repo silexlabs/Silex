@@ -98,9 +98,10 @@ impl Integration for Ftp {
         &[Tag::Hosting, Tag::Storage]
     }
 
-    /// Of rclone: the server of the host is unknown to Silex
+    /// Of the protocol, an open standard: the server of the host is unknown to
+    /// Silex
     fn openness(&self) -> Openness {
-        Openness::OpenSource
+        Openness::DigitalCommons
     }
 
     fn icon(&self) -> Option<&'static str> {
