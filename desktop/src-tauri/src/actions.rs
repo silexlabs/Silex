@@ -141,7 +141,7 @@ impl SilexActions {
                     .get(Capacity::Sync, &site)
                     .map(|(integration, cli)| {
                         does(integration, &cli, &site)
-                            .map_err(|error| failed(integration, &site, error))
+                            .map_err(|error| failed(integration, &cli, &site, error))
                     });
                 first_error(&site, done.collect())
             }) as OnAWebsite
@@ -202,9 +202,9 @@ impl SilexActions {
         integration: &str,
         server: &str,
         client_id: Option<&str>,
-        open: &dyn Fn(String),
+        on_page: &dyn Fn(String),
     ) -> Result<crate::integrations::Connected, Said> {
-        crate::integrations::connect(&self.integrations, integration, server, client_id, open)
+        crate::integrations::connect(&self.integrations, integration, server, client_id, on_page)
     }
 
     pub fn add_account(
@@ -225,7 +225,6 @@ impl SilexActions {
         account: &str,
     ) -> Result<Vec<crate::integrations::integration::RemoteWebsite>, Said> {
         crate::integrations::remote_websites(&self.integrations, integration, account)
-            .map_err(Said::raw)
     }
 
     pub fn fetch_website(
@@ -236,7 +235,6 @@ impl SilexActions {
         into: &Path,
     ) -> Result<String, Said> {
         crate::integrations::fetch_website(&self.integrations, integration, account, id, into)
-            .map_err(Said::raw)
     }
 
     /// Waits for what is running on the website: git refuses rather than
@@ -281,11 +279,11 @@ impl SilexActions {
         let integrations = crate::integrations::snapshot(&self.integrations);
         let sent = integrations
             .get(Capacity::Sync, &site)
-            .filter_map(|(integration, _)| {
+            .filter_map(|(integration, cli)| {
                 let failure = failure
                     .clone()
                     .filter(|failure| failure.integration == Some(integration.id()));
-                let mut synced = integration.synced(&site)?;
+                let mut synced = integration.synced(&cli, &site)?;
                 // What a save left is being sent: nothing to ask of the user
                 if on_its_way {
                     synced.action = None;
@@ -293,20 +291,20 @@ impl SilexActions {
                 Some(SyncPlace {
                     place: integration.place(&site)?,
                     icon: integration.icon(),
-                    repo_url: integration.repo(&site),
+                    repo_url: integration.repo(&cli, &site),
                     synced,
                     failure: failure.as_ref().map(Failure::what_happened),
                 })
             });
         let waiting_for_an_account = integrations
             .wanting_an_account(Capacity::Sync, &site)
-            .filter_map(|(integration, _)| {
-                let mut synced = integration.synced(&site)?;
+            .filter_map(|(integration, cli, _)| {
+                let mut synced = integration.synced(&cli, &site)?;
                 synced.action = None;
                 Some(SyncPlace {
                     place: integration.place(&site)?,
                     icon: integration.icon(),
-                    repo_url: integration.repo(&site),
+                    repo_url: integration.repo(&cli, &site),
                     synced,
                     failure: Some(Said::new(key!(
                         "Silex does not send this website anymore. Choose its account in the Integrations screen."
@@ -402,9 +400,9 @@ type OnAWebsite = Box<dyn Fn(&str) -> Result<bool, Failure> + Send + Sync>;
 type TellsFailure = Box<dyn Fn(&str, &Failure) + Send + Sync>;
 
 /// The editor follows web addresses only
-fn failed(integration: &dyn Integration, site: &Path, error: SyncError) -> Failure {
+fn failed(integration: &dyn Integration, cli: &Path, site: &Path, error: SyncError) -> Failure {
     let url = integration
-        .repo(site)
+        .repo(cli, site)
         .filter(|url| url.starts_with("https://") || url.starts_with("http://"));
     Failure {
         integration: Some(integration.id()),
@@ -706,7 +704,7 @@ impl silex_server::Actions for SilexActions {
         let host = hosting.account.clone();
         let repo = hosting
             .integration
-            .repo(&site)
+            .repo(&hosting.cli, &site)
             .unwrap_or_else(|| host.clone());
         if let Some(refusal) = hosting
             .integration
@@ -803,13 +801,13 @@ impl silex_server::Actions for SilexActions {
         }
     }
 
-    /// A listing asks this of every website, so no program is run.
+    /// A listing asks this of every website, so no server is asked.
     fn repo_url(&self, website_id: &str) -> Option<String> {
         let site = self.site_path(website_id)?;
-        let (integration, _) = crate::integrations::snapshot(&self.integrations)
+        let (integration, cli) = crate::integrations::snapshot(&self.integrations)
             .get(Capacity::Sync, &site)
             .next()?;
-        integration.repo(&site)
+        integration.repo(&cli, &site)
     }
 
     /// Where the website being edited is kept, named to the editor
@@ -822,7 +820,7 @@ impl silex_server::Actions for SilexActions {
 }
 
 impl SilexActions {
-    /// Read on this computer, without running a program: the editor asks
+    /// Read on this computer, without asking a server: the editor asks
     /// each time its publication dialog opens
     fn who_hosts(&self, website_id: &str) -> Vec<Hosting> {
         let Some(site) = self.site_path(website_id) else {

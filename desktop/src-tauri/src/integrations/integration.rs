@@ -238,6 +238,9 @@ pub enum SignIn {
     Refused,
 }
 
+/// What the hosted Silex starts the name of the repository of a website with
+pub const SAAS_PREFIX: &str = "silex_";
+
 pub trait Integration: Send + Sync {
     fn program(&self) -> &'static str;
 
@@ -315,6 +318,17 @@ pub trait Integration: Send + Sync {
         Vec::new()
     }
 
+    /// Whether the user has to make an OAuth application on a server not in
+    /// `servers`
+    fn needs_client_id(&self) -> bool {
+        false
+    }
+
+    /// What the user reads while they sign in in their browser
+    fn sign_in_hint(&self) -> &'static str {
+        key!("Finish in your browser. Silex waits for you here.")
+    }
+
     fn accounts(&self, cli: &Path) -> Result<Vec<Account>, Said> {
         let _ = cli;
         Ok(Vec::new())
@@ -331,13 +345,13 @@ pub trait Integration: Send + Sync {
         server: &str,
         client_id: Option<&str>,
         given_up: &AtomicBool,
-        open: &dyn Fn(String),
-    ) -> Result<String, String> {
-        let _ = (cli, server, client_id, given_up, open);
-        Err(format!(
+        on_page: &dyn Fn(String),
+    ) -> Result<String, Said> {
+        let _ = (cli, server, client_id, given_up, on_page);
+        Err(Said::raw(format!(
             "Silex cannot connect an account to {}",
             self.name()
-        ))
+        )))
     }
 
     /// What the user fills in to add an account, for an integration whose
@@ -437,11 +451,11 @@ pub trait Integration: Send + Sync {
     /// Answered from the disk, never from the network: a user waits behind
     /// this. Every integration answering yes that can sync sends the website,
     /// even when two send it to the same remote.
-    fn answers_for(&self, site: &Path) -> bool;
+    fn answers_for(&self, cli: &Path, site: &Path) -> bool;
 
     /// The account a website goes through, among those `accounts` lists
-    fn account_of(&self, site: &Path) -> Option<String> {
-        let _ = site;
+    fn account_of(&self, cli: &Path, site: &Path) -> Option<String> {
+        let _ = (cli, site);
         None
     }
 
@@ -467,10 +481,11 @@ pub trait Integration: Send + Sync {
     /// Where the repository of this website can be read, as a user would open
     /// it
     ///
-    /// Read from the disk alone: a dashboard asks this of every website it
-    /// lists at once, and `urls` costs a program and a round trip each time.
+    /// Never from the network: a dashboard asks this of every website it lists
+    /// at once, and `urls` costs a round trip each time.
     /// None when the website is only on this computer.
-    fn repo(&self, site: &Path) -> Option<String> {
+    fn repo(&self, cli: &Path, site: &Path) -> Option<String> {
+        let _ = cli;
         let remote = Remote::of(site)?;
         Some(format!(
             "https://{}/{}/{}",
@@ -569,8 +584,8 @@ pub trait Integration: Send + Sync {
 
     /// Where a website stands with the place it is sent to, read on this
     /// computer only: the dashboard asks it for every website it shows
-    fn synced(&self, site: &Path) -> Option<Synced> {
-        let _ = site;
+    fn synced(&self, cli: &Path, site: &Path) -> Option<Synced> {
+        let _ = (cli, site);
         None
     }
 

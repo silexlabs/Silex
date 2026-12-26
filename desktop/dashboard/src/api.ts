@@ -137,7 +137,7 @@ export interface CatalogEntry {
   program: string
   /** The service the user knows, not the program */
   name: string
-  /** In English, a key of the locales */
+  /** HTML in English, a key of the locales */
   summary: string
   /** What the user gets, in one line, a key of the locales too */
   tagline: string
@@ -150,6 +150,10 @@ export interface CatalogEntry {
   runsHere: boolean
   /** Offered when adding an account, before any other the user types in */
   servers: string[]
+  /** Whether to ask for an Application ID when the user types in another server */
+  needsClientId: boolean
+  /** What the user reads while they sign in in their browser, a key of the locales */
+  signInHint: string
   /** Filled in to add an account, in place of signing in in the browser */
   accountForm: OptionsForm | null
   capacities: ('sync' | 'deploy')[]

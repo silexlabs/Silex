@@ -17,12 +17,12 @@ const emit = defineEmits<{
   /** The account signed in to is null when the user stopped */
   done: [accounts: Account[], account: string | null]
   chose: [account: Account]
-  failed: [error: ReturnType<typeof explain>]
 }>()
 
 const { t } = useI18n()
 const element = useTemplateRef<HTMLDialogElement>('element')
 const stop = useTemplateRef<HTMLButtonElement>('stop')
+const again = useTemplateRef<HTMLButtonElement>('again')
 const titleId = useId()
 const otherId = useId()
 const addressHint = useId()
@@ -56,15 +56,21 @@ onMounted(async () => {
 
 // A shortcut can change the page under the dialog, and glab would wait for a browser nobody looks at
 onBeforeUnmount(() => {
-  if (signingIn.value) stopSigningIn()
+  if (signingIn.value && !refused.value) stopSigningIn()
 })
 
 async function signIn() {
-  missing.value = chosen.value === OTHER && (!typed.value || !clientId.value.trim())
-  if (missing.value) return
+  missing.value = chosen.value === OTHER && (!typed.value || (props.integration.needsClientId && !clientId.value.trim()))
+  if (missing.value) {
+    await nextTick()
+    element.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+    return
+  }
   const server = typed.value
+  stopped = false
   signingIn.value = server
   page.value = null
+  refused.value = null
   await nextTick()
   stop.value?.focus()
   try {
@@ -73,8 +79,17 @@ async function signIn() {
     })
     emit('done', connected.accounts, stopped ? null : connected.account)
   } catch (error) {
-    emit('failed', explain(error))
+    refused.value = explain(error)
+    await nextTick()
+    again.value?.focus()
   }
+}
+
+async function backToForm() {
+  signingIn.value = null
+  refused.value = null
+  await nextTick()
+  element.value?.querySelector<HTMLElement>('.field__input')?.focus()
 }
 
 // The button goes away with the list: the focus moves to the first choice of the form
@@ -108,12 +123,14 @@ async function add() {
 
 function stopSigningIn() {
   stopped = true
-  stopConnectingAccount().catch((error: unknown) => emit('failed', explain(error)))
+  stopConnectingAccount().catch((error: unknown) => {
+    refused.value = explain(error)
+  })
 }
 
 function cancel() {
   if (sending.value) return
-  if (signingIn.value) stopSigningIn()
+  if (signingIn.value && !refused.value) stopSigningIn()
   else emit('done', [], null)
 }
 </script>
@@ -125,7 +142,53 @@ function cancel() {
     :aria-labelledby="titleId"
     @cancel.prevent="cancel"
   >
-    <template v-if="signingIn">
+    <template v-if="signingIn && refused">
+      <h2
+        :id="titleId"
+        class="dialog__title"
+      >
+        {{ t('Silex could not sign you in') }}
+      </h2>
+      <div role="alert">
+        <p class="dialog__message">
+          {{ refused.message }}
+        </p>
+        <pre
+          v-if="refused.detail"
+          class="technical-detail account__detail"
+          tabindex="0"
+          role="region"
+          :aria-label="t('Technical details')"
+        >{{ refused.detail }}</pre>
+      </div>
+      <div class="dialog__actions">
+        <button
+          type="button"
+          class="button"
+          @click="cancel"
+        >
+          {{ t('Cancel') }}
+        </button>
+        <button
+          v-if="chosen === OTHER"
+          type="button"
+          class="button"
+          @click="backToForm"
+        >
+          {{ t('Back') }}
+        </button>
+        <button
+          ref="again"
+          type="button"
+          class="button button--primary"
+          @click="signIn"
+        >
+          {{ t('Try again') }}
+        </button>
+      </div>
+    </template>
+
+    <template v-else-if="signingIn">
       <h2
         :id="titleId"
         class="dialog__title"
@@ -134,13 +197,13 @@ function cancel() {
       </h2>
       <div role="status">
         <p class="dialog__message">
-          {{ t('Finish in your browser. Silex waits for you here.') }}
+          {{ t(integration.signInHint) }}
         </p>
         <p
           v-if="page"
           class="dialog__message account__page"
         >
-          {{ t('Your browser did not open.') }}
+          {{ t('Nothing opened in your browser?') }}
           <ExternalLink
             :href="page"
             :name="t('Open the sign-in page')"
@@ -379,6 +442,8 @@ function cancel() {
               v-model="address"
               class="field__input"
               autocomplete="off"
+              autocapitalize="off"
+              autocorrect="off"
               :aria-invalid="missing && !typed"
               :aria-describedby="missing && !typed ? `${addressHint} ${problemId}` : addressHint"
             >
@@ -389,29 +454,31 @@ function cancel() {
           >
             {{ t('The address you open in your browser. You can leave out https://') }}
           </p>
-          <label class="field">
-            {{ t('Application ID') }}
-            <input
-              v-model="clientId"
-              class="field__input"
-              autocomplete="off"
-              :aria-invalid="missing && !clientId.trim()"
-              :aria-describedby="missing && !clientId.trim() ? `${clientIdHint} ${problemId}` : clientIdHint"
+          <template v-if="integration.needsClientId">
+            <label class="field">
+              {{ t('Application ID') }}
+              <input
+                v-model="clientId"
+                class="field__input"
+                autocomplete="off"
+                :aria-invalid="missing && !clientId.trim()"
+                :aria-describedby="missing && !clientId.trim() ? `${clientIdHint} ${problemId}` : clientIdHint"
+              >
+            </label>
+            <p
+              :id="clientIdHint"
+              class="account__hint"
             >
-          </label>
-          <p
-            :id="clientIdHint"
-            class="account__hint"
-          >
-            {{ t('Your server admin must allow Silex first: they create an application for Silex on the server and give you its ID.') }}
-          </p>
+              {{ t('Your server admin must allow Silex first: they create an application for Silex on the server and give you its ID.') }}
+            </p>
+          </template>
           <p
             v-if="missing"
             :id="problemId"
             class="field__problem"
             role="alert"
           >
-            {{ t('Fill in both fields.') }}
+            {{ t('Fill in every field.') }}
           </p>
         </div>
       </fieldset>
@@ -438,6 +505,11 @@ function cancel() {
 </template>
 
 <style scoped>
+.account__detail {
+  max-height: 240px;
+  overflow: auto;
+}
+
 .account__added {
   margin-left: var(--silex-space-1);
   color: var(--silex-text-secondary);

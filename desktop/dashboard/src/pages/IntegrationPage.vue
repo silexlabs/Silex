@@ -76,9 +76,10 @@ onMounted(() => {
     {{ $t('Silex has no integration named {program}.', { program: route.params.integration }) }}
   </p>
   <template v-else>
-    <p class="page__lead">
-      {{ $t(entry.summary) }}
-    </p>
+    <p
+      class="page__lead"
+      v-html="$t(entry.summary)"
+    />
     <ul
       v-if="entry.tags.length"
       class="integration__tags"
