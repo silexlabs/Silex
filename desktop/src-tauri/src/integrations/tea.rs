@@ -103,7 +103,7 @@ impl Integration for Tea {
     }
 
     fn summary(&self) -> &'static str {
-        key!("Back up your websites in a repository on Codeberg or another Forgejo server, with the history of every change. Publish them online with Codeberg Pages: free hosting in Germany by a non-profit, and your own domain name if you have one. Codeberg relies on volunteers and donations. Its rules ask for a public repository, content under a free license, and no projects mostly coded by AI. Silex creates a private repository. You can make it public in its settings on the server.")
+        key!("Back up your websites in a repository on Codeberg or another Forgejo server, with the history of every change. Publish them online with Codeberg Pages: free hosting in Germany by a non-profit, and your own domain name if you have one. Codeberg relies on volunteers and donations. Its rules ask for a public repository and content under a free license. Silex creates a private repository. You can make it public in its settings on the server.")
     }
 
     fn rules_url(&self) -> Option<&'static str> {
@@ -123,7 +123,7 @@ impl Integration for Tea {
     }
 
     fn anti_features(&self) -> &'static [AntiFeature] {
-        &[AntiFeature::FreeLicenseRequired]
+        &[AntiFeature::FreeLicenseRequired, AntiFeature::AntiAi]
     }
 
     fn steps(&self, state: &IntegrationState) -> Vec<Step> {

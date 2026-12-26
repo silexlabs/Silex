@@ -43,6 +43,7 @@ export const ANTI_FEATURES: Record<AntiFeature, () => string> = {
   proprietaryCloud: () => i18n.global.t('Runs on a proprietary cloud'),
   identityVerification: () => i18n.global.t('May ask to verify your identity'),
   freeLicenseRequired: () => i18n.global.t('May require a free license for your content'),
+  antiAi: () => i18n.global.t('Has anti-AI terms'),
 }
 
 /** What the integrations screen and the sidebar share, for as long as the app runs */

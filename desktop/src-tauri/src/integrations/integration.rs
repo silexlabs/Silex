@@ -64,6 +64,7 @@ pub enum AntiFeature {
     ProprietaryCloud,
     IdentityVerification,
     FreeLicenseRequired,
+    AntiAi,
 }
 
 pub fn not_provided(program: &str, capacity: Capacity) -> String {

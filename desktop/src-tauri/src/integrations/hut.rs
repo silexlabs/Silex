@@ -20,8 +20,8 @@ use super::common::pipeline::{rebase_lines, write_build_files};
 use super::common::remote::Remote;
 use super::common::run::{run, run_with_input};
 use super::integration::{
-    silex_tag, Account, Build, Capacity, Integration, Openness, Prepared, Refusal, RemoteWebsite,
-    SignIn, Step, SyncError, Synced, Tag, Urls, SAAS_PREFIX,
+    silex_tag, Account, AntiFeature, Build, Capacity, Integration, Openness, Prepared, Refusal,
+    RemoteWebsite, SignIn, Step, SyncError, Synced, Tag, Urls, SAAS_PREFIX,
 };
 use super::tea::named_base_path;
 use super::IntegrationState;
@@ -47,7 +47,7 @@ impl Integration for Hut {
     }
 
     fn summary(&self) -> &'static str {
-        key!("Back up your websites in a repository on SourceHut, with the history of every change. Publish them online with SourceHut Pages (paid accounts only): hosting in the Netherlands, and your own domain name if you have one. Its rules forbid content made with the help of AI.")
+        key!("Back up your websites in a repository on SourceHut, with the history of every change. Publish them online with SourceHut Pages (paid accounts only): hosting in the Netherlands, and your own domain name if you have one.")
     }
 
     fn rules_url(&self) -> Option<&'static str> {
@@ -68,6 +68,10 @@ impl Integration for Hut {
 
     fn openness(&self) -> Openness {
         Openness::OpenSource
+    }
+
+    fn anti_features(&self) -> &'static [AntiFeature] {
+        &[AntiFeature::AntiAi]
     }
 
     fn steps(&self, state: &IntegrationState) -> Vec<Step> {
