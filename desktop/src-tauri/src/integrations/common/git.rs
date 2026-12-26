@@ -338,13 +338,17 @@ pub fn signed_in_by(host: &str, program: &Path, get: &[&str]) -> Vec<String> {
 pub fn signed_out(error: SyncError, site: &Path, config: &[String]) -> SyncError {
     match error {
         SyncError::Other(why) if !config.is_empty() && refused_credentials(&why) => {
-            let host = host(site).unwrap_or_default();
-            SyncError::Other(format!(
-                "{host} did not accept your account: the sign-in may have expired or been revoked. Sign in to {host} again in Integrations."
-            ))
+            SyncError::Other(not_accepted(site))
         }
         error => error,
     }
+}
+
+pub fn not_accepted(site: &Path) -> String {
+    let host = host(site).unwrap_or_default();
+    format!(
+        "{host} did not accept your account: the sign-in may have expired or been revoked. Sign in to {host} again in Integrations."
+    )
 }
 
 fn refused_credentials(why: &str) -> bool {
@@ -352,6 +356,7 @@ fn refused_credentials(why: &str) -> bool {
         "Authentication failed",
         "could not read Username",
         "could not read Password",
+        "Permission denied (publickey",
     ]
     .iter()
     .any(|said| why.contains(said))

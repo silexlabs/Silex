@@ -145,6 +145,8 @@ export interface CatalogEntry {
   openness: Openness
   antiFeatures: AntiFeature[]
   rulesUrl: string | null
+  /** Where the user creates the token the account form asks for */
+  tokenUrl: string | null
   /** The logo of the service, an SVG from the integration */
   icon: string | null
   /** False when the program cannot be installed on this system */

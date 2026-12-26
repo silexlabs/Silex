@@ -280,6 +280,16 @@ function cancel() {
       >
         {{ t(integration.accountForm.title) }}
       </h2>
+      <p
+        v-if="integration.tokenUrl"
+        class="dialog__message account__token"
+      >
+        <ExternalLink
+          :href="integration.tokenUrl"
+          :name="t('Create a token on {name}', { name: integration.name })"
+          arrow
+        />
+      </p>
       <div class="account__form">
         <template
           v-for="field in integration.accountForm.fields"
@@ -594,6 +604,10 @@ function cancel() {
 
 .account__summary {
   color: var(--silex-text-secondary);
+}
+
+.account__token {
+  margin-bottom: var(--silex-space-4);
 }
 
 .account__page,

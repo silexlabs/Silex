@@ -435,7 +435,10 @@ impl Integration for Glab {
         // GitLab Pages starts on a tag
         let tag = silex_tag();
         silex_server::tag(site, &tag)?;
-        Ok(Prepared { tag: Some(tag) })
+        Ok(Prepared {
+            tag: Some(tag),
+            ..Prepared::default()
+        })
     }
 
     /// GitLab says which ref each of its jobs ran on

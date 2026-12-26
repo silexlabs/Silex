@@ -271,6 +271,11 @@ pub trait Integration: Send + Sync {
         None
     }
 
+    /// Where the user creates the token `account_form` asks for
+    fn token_url(&self) -> Option<&'static str> {
+        None
+    }
+
     /// The official page on installing the program, when Silex cannot find it
     fn install_url(&self) -> &'static str;
 
@@ -554,6 +559,19 @@ pub trait Integration: Send + Sync {
         Err(Said::raw(not_provided(self.program(), Capacity::Deploy)))
     }
 
+    /// Start the build of what `push` just sent, and answer its number
+    ///
+    /// None when the push starts it.
+    fn start_build(
+        &self,
+        cli: &Path,
+        site: &Path,
+        options: &PublicationOptions,
+    ) -> Result<Option<String>, Said> {
+        let _ = (cli, site, options);
+        Ok(None)
+    }
+
     /// Ask what became of the build this publication started
     ///
     /// Asked over and over while the user waits. An error means nothing could
@@ -607,6 +625,8 @@ pub trait Integration: Send + Sync {
 pub struct Prepared {
     /// The integrations that start their build on a tag put theirs here
     pub tag: Option<String>,
+    /// What `start_build` answered
+    pub job: Option<String>,
 }
 
 /// The tag name the SaaS uses, so that a history reads the same everywhere

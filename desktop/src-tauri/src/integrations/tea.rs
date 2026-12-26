@@ -476,7 +476,10 @@ impl Integration for Tea {
         // The workflow runs on a tag
         let tag = silex_tag();
         silex_server::tag(site, &tag)?;
-        Ok(Prepared { tag: Some(tag) })
+        Ok(Prepared {
+            tag: Some(tag),
+            ..Prepared::default()
+        })
     }
 
     fn build(&self, cli: &Path, site: &Path, prepared: &Prepared) -> Result<Build, String> {
@@ -566,7 +569,7 @@ fn base_path(remote: Option<&Remote>, options: &PublicationOptions) -> Option<St
 ///
 /// It ends up in build.sh, so anything but plain path characters gives the root
 /// rather than a line of shell.
-fn named_base_path(url: &str) -> String {
+pub fn named_base_path(url: &str) -> String {
     let path = tauri::Url::parse(url)
         .map(|url| url.path().to_string())
         .unwrap_or_default();
