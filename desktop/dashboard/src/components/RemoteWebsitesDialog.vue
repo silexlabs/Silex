@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Account, type CatalogEntry, type RemoteWebsite, explain, remoteWebsites, openRemoteWebsite } from '../api'
+import { check } from '../integrations'
 
 const props = defineProps<{
   integration: CatalogEntry
@@ -34,6 +35,11 @@ const shown = computed(() => (websites.value ?? []).filter((website) => folded(w
 const changed = (website: RemoteWebsite) =>
   website.changedAt ? t('Updated {date}', { date: new Date(website.changedAt).toLocaleDateString(locale.value, { dateStyle: 'medium' }) }) : ''
 
+function notDone(title: string, from: string, error: unknown) {
+  void check(props.integration, accountOf(from)!)
+  emit('failed', title, explain(error))
+}
+
 async function load() {
   websites.value = null
   const from = account.value
@@ -43,7 +49,7 @@ async function load() {
     if (account.value === from) websites.value = found
   } catch (error) {
     if (account.value !== from) return
-    emit('failed', t('Silex could not list the websites of {name}', { name: accountOf(from)?.summary ?? from }), explain(error))
+    notDone(t('Silex could not list the websites of {name}', { name: accountOf(from)?.summary ?? from }), from, error)
   }
 }
 
@@ -65,7 +71,7 @@ async function open(website: RemoteWebsite) {
     emit('opened', await openRemoteWebsite(props.integration.id, account.value, website))
   } catch (error) {
     opening.value = null
-    emit('failed', t('Silex could not open {name}', { name: website.name }), explain(error))
+    notDone(t('Silex could not open {name}', { name: website.name }), account.value, error)
   }
 }
 

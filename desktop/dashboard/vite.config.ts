@@ -39,6 +39,8 @@ export default defineConfig({
       runtimeOnly: true,
       compositionOnly: true,
       dropMessageCompiler: true,
+      // The descriptions of the integrations are HTML
+      strictMessage: false,
     }),
   ],
   resolve: {

@@ -10,6 +10,7 @@ import {
   loadIntegrations,
   ready,
 } from '../integrations'
+import ExternalLink from '../components/ExternalLink.vue'
 
 const route = useRoute()
 const entry = computed(() => catalog.value?.find((other) => other.id === route.params.integration))
@@ -78,6 +79,12 @@ onMounted(() => {
   <template v-else>
     <p class="page__lead">
       {{ $t(entry.summary) }}
+      <ExternalLink
+        v-if="entry.rulesUrl"
+        :href="entry.rulesUrl"
+        :name="$t('Read the rules')"
+        arrow
+      />
     </p>
     <ul
       v-if="entry.tags.length"

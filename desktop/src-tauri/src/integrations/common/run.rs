@@ -49,6 +49,11 @@ const TRANSFER: Duration = Duration::from_secs(600);
 /// short: what it does not bring back arrives at the next opening.
 const FETCH: Duration = Duration::from_secs(15);
 
+/// How long a program changing something on a server has
+///
+/// Longer than a question: a program stopped too early leaves Silex unsure whether the change was made.
+const CHANGE: Duration = Duration::from_secs(60);
+
 /// How long a program waiting on the user to sign in, in their browser, has
 ///
 /// They may close the tab and never come back, and nothing tells the program.
@@ -104,7 +109,7 @@ pub fn run<'a>(
 /// A program that waits on the user, until they are done or give up
 pub struct Waiting<'a> {
     pub given_up: &'a AtomicBool,
-    /// What the program says while it waits, it says on its error stream
+    /// What the program says while it waits, on either stream
     pub heard: &'a dyn Fn(&str),
 }
 
@@ -153,6 +158,13 @@ pub fn run_fetch<'a>(
     said(
         program.path,
         run_within(program, dir, args, None, FETCH, false, None)?,
+    )
+}
+
+pub fn run_change(program: &Path, dir: &Path, args: &[&str]) -> Result<String, String> {
+    said(
+        program,
+        run_within(program, dir, args, None, CHANGE, false, None)?,
     )
 }
 
@@ -363,17 +375,9 @@ fn run_within<'a>(
     }
 
     // What was run is not in the error a user reads, so it has to be here.
-    // Not what comes after `--`, named by the user: this goes to telemetry
-    let options: Vec<&str> = args
-        .iter()
-        .copied()
-        .take_while(|arg| *arg != "--")
-        .collect();
-    tracing::info!(
-        program = %program.display(),
-        args = %redact(&options.join(" ")),
-        "running"
-    );
+    // Only `info` goes to telemetry, and the arguments name accounts and websites
+    tracing::info!(program = %program.display(), "running");
+    tracing::debug!(args = %redact(&args.join(" ")), "with");
 
     let name = named(program);
     let mut child = command
@@ -390,7 +394,7 @@ fn run_within<'a>(
 
     let start = Instant::now();
     let mut asked_again_after = Duration::from_millis(1);
-    let mut told = 0;
+    let (mut told, mut told_errors) = (0, 0);
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
@@ -403,10 +407,12 @@ fn run_within<'a>(
         }
         if let Some(waiting) = waiting {
             if waiting.given_up.load(Ordering::Relaxed) {
-                stop(&mut child);
+                let _ = child.kill();
+                let _ = child.wait();
                 return Err(format!("{} was stopped", name));
             }
-            told = tell_lines(&stderr, told, waiting.heard);
+            told = tell_lines(&stdout, told, waiting.heard);
+            told_errors = tell_lines(&stderr, told_errors, waiting.heard);
         }
         if start.elapsed() >= timeout {
             stop(&mut child);
