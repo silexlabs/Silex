@@ -131,6 +131,26 @@ impl Integration for Glab {
         Some(&RELEASE)
     }
 
+    fn environment(&self) -> &'static [(&'static str, Option<&'static str>)] {
+        &[
+            // glab tells GitLab what the user does with it otherwise
+            ("GLAB_SEND_TELEMETRY", Some("false")),
+            // and writes its update notice in front of the errors Silex shows
+            ("GLAB_CHECK_UPDATE", Some("false")),
+            // glab prefers them to what the user signed in to Silex with
+            ("GITLAB_TOKEN", None),
+            ("GITLAB_ACCESS_TOKEN", None),
+            ("OAUTH_TOKEN", None),
+            ("GITLAB_API_HOST", None),
+            ("GITLAB_CLIENT_ID", None),
+            ("GLAB_IS_OAUTH2", None),
+            ("GITLAB_SUBFOLDER", None),
+            ("GLAB_API_PROTOCOL", None),
+            ("API_PROTOCOL", None),
+            ("GITLAB_SSH_HOST", None),
+        ]
+    }
+
     // The first that signs in with --web
     fn minimum_version(&self) -> Option<&'static str> {
         Some("1.90")
