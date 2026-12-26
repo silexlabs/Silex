@@ -1,8 +1,9 @@
 import { fontsDialogPlugin } from './fonts.js'
 import commands from './commands.js'
 import { registerCapabilities } from './capabilities.js'
-import en from './locale/en.js'
-import fr from './locale/fr.js'
+import en from './locales/en.json'
+import fr from './locales/fr.json'
+import ptBR from './locales/pt-BR.json'
 
 export default (editor, opts = {}) => {
 
@@ -15,8 +16,9 @@ export default (editor, opts = {}) => {
 
   // Load i18n files
   editor.I18n && editor.I18n.addMessages({
-    en,
-    fr,
+    en: { 'grapesjs-fonts': en },
+    fr: { 'grapesjs-fonts': fr },
+    'pt-BR': { 'grapesjs-fonts': ptBR },
     ...options.i18n,
   })
 

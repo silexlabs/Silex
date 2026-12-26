@@ -1,8 +1,8 @@
 import { variablesPlugin } from './variables.js'
 import { setupStyleManager } from './style-manager.js'
 import { registerCommands, registerCapabilities } from './capabilities.js'
-import en from './locale/en.js'
-import fr from './locale/fr.js'
+import en from './locales/en.json'
+import fr from './locales/fr.json'
 
 export default (editor, opts = {}) => {
   const options = {
@@ -18,8 +18,8 @@ export default (editor, opts = {}) => {
   }
 
   editor.I18n && editor.I18n.addMessages({
-    en,
-    fr,
+    en: { 'grapesjs-css-variables': en },
+    fr: { 'grapesjs-css-variables': fr },
     ...options.i18n,
   })
 
