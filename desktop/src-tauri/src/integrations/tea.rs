@@ -307,6 +307,16 @@ impl Integration for Tea {
             )?;
             let created = answer(account, &said)?;
             if let Some(repository) = created["full_name"].as_str() {
+                // Codeberg turns them off on a new repository
+                let repo = format!("repos/{repository}");
+                let on = api(
+                    cli,
+                    account,
+                    &["-X", "PATCH", &repo, "-F", "has_actions=true"],
+                );
+                if !on.is_ok_and(|repo| repo["has_actions"] == true) {
+                    tracing::warn!("Could not turn on the Actions of the new repository");
+                }
                 return Ok(copied_from(account, repository));
             }
             let why = created["message"].as_str().unwrap_or_default();
