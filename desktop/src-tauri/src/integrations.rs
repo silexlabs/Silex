@@ -38,10 +38,8 @@ use crate::locales::{key, tr};
 pub mod common;
 mod ftp;
 mod glab;
-pub mod integration;
-// Back in the catalog with the other forges
-#[allow(dead_code)]
 mod hut;
+pub mod integration;
 mod tea;
 
 /// What is known of one integration
@@ -102,8 +100,8 @@ fn translated(form: OptionsForm) -> OptionsForm {
     }
 }
 
-fn catalog() -> [&'static dyn Integration; 3] {
-    [&glab::Glab, &tea::Tea, &ftp::Ftp]
+fn catalog() -> [&'static dyn Integration; 4] {
+    [&glab::Glab, &tea::Tea, &hut::Hut, &ftp::Ftp]
 }
 
 fn by_id(id: &str) -> Option<&'static dyn Integration> {
@@ -126,6 +124,7 @@ pub struct CatalogEntry {
     openness: Openness,
     anti_features: &'static [AntiFeature],
     rules_url: Option<&'static str>,
+    token_url: Option<&'static str>,
     icon: Option<&'static str>,
     runs_here: bool,
     servers: Vec<&'static str>,
@@ -303,12 +302,13 @@ impl Integrations {
             |scope| scope.set_tag("forge", integration.id()),
             || {
                 say(format!("Getting your website ready for {}", account));
-                let prepared = integration.deploy(cli, site, account, files, options, told)?;
+                let mut prepared = integration.deploy(cli, site, account, files, options, told)?;
                 if integration.capacities().contains(&Capacity::Sync) {
                     say(format!("Sending your website to {}", account));
                     integration
                         .push(cli, site, prepared.tag.as_deref())
                         .map_err(Said::raw)?;
+                    prepared.job = integration.start_build(cli, site, options)?;
                 }
                 Ok(Publishing {
                     integration: *integration,
@@ -340,6 +340,7 @@ impl Integrations {
                     openness: integration.openness(),
                     anti_features: integration.anti_features(),
                     rules_url: integration.rules_url(),
+                    token_url: integration.token_url(),
                     icon: integration.icon(),
                     runs_here: integration.runs_here(),
                     servers: integration.servers(),

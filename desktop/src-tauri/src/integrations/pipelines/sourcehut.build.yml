@@ -1,32 +1,33 @@
-# silexOverwrite: true
-# Written by Silex at every publication. Change what is built in build.json.
-# To change anything else here, the size of the runner or when it runs, remove
-# the line above: Silex then leaves this file to you.
-# Only a publication builds: a save is a commit, not a website going online
-submitter:
-  git.sr.ht:
-    enabled: true
-    allow-refs:
-      - "refs/tags/_silex_*"
+# Sent by Silex at every publication. Change what is built in build.json.
 image: alpine/latest
 oauth: pages.sr.ht/PAGES:RW
 packages:
   - hut
   - nodejs
   - npm
-# Named so that the manifest can also be sent on its own, with
-# `hut builds submit .build.yml`, to publish again without going through Silex.
-# A build started by a push gets this replaced by the commit that was pushed.
-sources:
-  - {clone_url}
 environment:
   site: {site_host}
+  SILEX_BASE_PATH: {base_path}
+  # Only reads this repository
+  repo_key: |
+    {repo_key}
 tasks:
+  - clone: |
+      # The log shows every command
+      set +x
+      mkdir -p ~/.ssh
+      (umask 077; printf '%s\n' "$repo_key" > ~/.ssh/silex)
+      set -x
+      export GIT_SSH_COMMAND='ssh -i ~/.ssh/silex -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new'
+      git clone {clone_url} website
+      cd website
+      # What was saved since the last publication stays offline
+      git checkout "$(git tag --list '_silex_*' | sort | tail -n 1)"
   - build: |
-      cd {repo}
+      cd website
       sh build.sh
   - package: |
-      cd {repo}/_site
+      cd website/_site
       tar -cz . > ../../site.tar.gz
   - upload: |
-      hut pages publish -d $site site.tar.gz
+      hut pages publish -d "$site" -s "$SILEX_BASE_PATH" site.tar.gz

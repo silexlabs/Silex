@@ -103,7 +103,7 @@ impl Integration for Tea {
     }
 
     fn summary(&self) -> &'static str {
-        key!("Back up your websites in a repository on Codeberg or another Forgejo server, with the history of every change. Publish them online with Codeberg Pages: free hosting in Germany by a non-profit, and your own domain name if you have one. Codeberg relies on volunteers and donations. Its rules ask for a public repository, content under a free license, and no projects mostly coded by AI. Silex creates a private repository. You can make it public in its settings on the server.")
+        key!("Back up your websites in a repository on Codeberg or another Forgejo server, with the history of every change. Publish them online with Codeberg Pages: free hosting in Germany by a non-profit, and your own domain name if you have one. Codeberg relies on volunteers and donations. It has rules about private repositories and the license of your content: read them before you start. Silex creates a private repository.")
     }
 
     fn rules_url(&self) -> Option<&'static str> {
@@ -111,7 +111,7 @@ impl Integration for Tea {
     }
 
     fn tagline(&self) -> &'static str {
-        key!("Free hosting on Codeberg, or your own server.")
+        key!("Back up and publish at no cost on Codeberg, or on your own server.")
     }
 
     fn tags(&self) -> &'static [Tag] {
@@ -123,7 +123,7 @@ impl Integration for Tea {
     }
 
     fn anti_features(&self) -> &'static [AntiFeature] {
-        &[AntiFeature::FreeLicenseRequired]
+        &[AntiFeature::FreeLicenseRequired, AntiFeature::AntiAi]
     }
 
     fn steps(&self, state: &IntegrationState) -> Vec<Step> {
@@ -476,7 +476,10 @@ impl Integration for Tea {
         // The workflow runs on a tag
         let tag = silex_tag();
         silex_server::tag(site, &tag)?;
-        Ok(Prepared { tag: Some(tag) })
+        Ok(Prepared {
+            tag: Some(tag),
+            ..Prepared::default()
+        })
     }
 
     fn build(&self, cli: &Path, site: &Path, prepared: &Prepared) -> Result<Build, String> {

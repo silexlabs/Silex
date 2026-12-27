@@ -87,20 +87,21 @@ impl Integration for Ftp {
     }
 
     fn summary(&self) -> &'static str {
-        key!("Publish your websites on the server of your web host, with FTP or SFTP. Works with most hosting plans and with the domain name you already have there.")
+        key!("Publish your websites on the server of your web host, with FTP or SFTP. Works with most hosting plans and with the domain name you already have there. It does not back up your websites.")
     }
 
     fn tagline(&self) -> &'static str {
-        key!("Works with most web hosts, FTP or SFTP.")
+        key!("Publish to the web host you already have.")
     }
 
     fn tags(&self) -> &'static [Tag] {
-        &[Tag::Hosting, Tag::Storage]
+        &[Tag::Hosting]
     }
 
-    /// Of rclone: the server of the host is unknown to Silex
+    /// Of the protocol, an open standard: the server of the host is unknown to
+    /// Silex
     fn openness(&self) -> Openness {
-        Openness::OpenSource
+        Openness::DigitalCommons
     }
 
     fn icon(&self) -> Option<&'static str> {
@@ -821,7 +822,7 @@ fn failed(host: &str, why: String, otherwise: &'static str) -> Said {
         .because(why);
     }
     let sentence = if said.contains("host key mismatch") {
-        key!("The key of {host} has changed. If this is normal, for example after the server was reinstalled, choose Sign out on this server in Integrations, then add it again.")
+        key!("The key of {host} has changed. If this is normal, for example after the server was reinstalled, find this server in Integrations, choose “Sign out…”, then add it again.")
     } else if said.contains("x509") {
         key!("Silex does not trust the security certificate of {host}.")
     } else if refused(&why) {
@@ -831,7 +832,7 @@ fn failed(host: &str, why: String, otherwise: &'static str) -> Said {
     } else if unreachable {
         key!("Silex could not reach {host}. Check its address and its port.")
     } else if kept_out {
-        key!("{host} did not let Silex connect. Check its address and its port. Some web hosts also only let in the internet addresses you allow in their control panel.")
+        key!("{host} did not let Silex connect. Check its address and its port. Some web hosts only accept connections from the IP addresses you allow in their control panel.")
     } else {
         otherwise
     };

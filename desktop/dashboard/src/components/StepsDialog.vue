@@ -166,7 +166,7 @@ watch(
         class="button button--primary"
         @click="emit('add')"
       >
-        {{ entry.accountForm ? t('Add a server…') : t('Add an account…') }}
+        {{ entry.accountForm ? `${t(entry.accountForm.title)}…` : t('Add an account…') }}
       </button>
     </div>
   </dialog>

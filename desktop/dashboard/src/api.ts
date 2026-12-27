@@ -129,7 +129,7 @@ export type Tag = 'hosting' | 'storage' | 'team'
 export type Openness = 'digitalCommons' | 'freeSoftware' | 'openSource' | 'openCore' | 'sourceAvailable' | 'proprietary'
 
 /** What a user may not want of the service, after the Anti-Features of F-Droid */
-export type AntiFeature = 'tracking' | 'proprietaryCloud' | 'identityVerification' | 'freeLicenseRequired'
+export type AntiFeature = 'proprietaryCloud' | 'identityVerification' | 'freeLicenseRequired' | 'antiAi'
 
 /** An integration of the catalog, with what is known of it on this computer */
 export interface CatalogEntry {
@@ -145,6 +145,8 @@ export interface CatalogEntry {
   openness: Openness
   antiFeatures: AntiFeature[]
   rulesUrl: string | null
+  /** Where the user creates the token the account form asks for */
+  tokenUrl: string | null
   /** The logo of the service, an SVG from the integration */
   icon: string | null
   /** False when the program cannot be installed on this system */

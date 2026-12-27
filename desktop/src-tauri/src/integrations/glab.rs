@@ -97,11 +97,11 @@ impl Integration for Glab {
     }
 
     fn summary(&self) -> &'static str {
-        key!("Back up your websites in a project on GitLab, with the history of every change. Publish them online with GitLab Pages: free hosting in the US, fast builds, and your own domain name if you have one.")
+        key!("Back up your websites in a project on GitLab.com or another GitLab server, with the history of every change. Publish them online with GitLab Pages: on GitLab.com, free hosting in the US, fast builds, and your own domain name if you have one.")
     }
 
     fn tagline(&self) -> &'static str {
-        key!("Free hosting in the US, fast builds.")
+        key!("Back up and publish at no cost on GitLab.com, or on your own server.")
     }
 
     fn tags(&self) -> &'static [Tag] {
@@ -114,7 +114,6 @@ impl Integration for Glab {
 
     fn anti_features(&self) -> &'static [AntiFeature] {
         &[
-            AntiFeature::Tracking,
             AntiFeature::ProprietaryCloud,
             AntiFeature::IdentityVerification,
         ]
@@ -435,7 +434,10 @@ impl Integration for Glab {
         // GitLab Pages starts on a tag
         let tag = silex_tag();
         silex_server::tag(site, &tag)?;
-        Ok(Prepared { tag: Some(tag) })
+        Ok(Prepared {
+            tag: Some(tag),
+            ..Prepared::default()
+        })
     }
 
     /// GitLab says which ref each of its jobs ran on

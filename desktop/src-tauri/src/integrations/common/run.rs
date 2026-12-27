@@ -135,8 +135,8 @@ pub fn run_login_shell(shell: &Path, args: &[&str]) -> Result<String, String> {
     )
 }
 
-/// A question asked over the network, to a program that only takes it on its
-/// input
+/// A question or a change sent over the network, to a program that only takes
+/// it on its input
 pub fn run_with_input(
     program: &Path,
     dir: &Path,
@@ -145,7 +145,7 @@ pub fn run_with_input(
 ) -> Result<String, String> {
     said(
         program,
-        run_within(program, dir, args, Some(input), FETCH, false, None)?,
+        run_within(program, dir, args, Some(input), CHANGE, false, None)?,
     )
 }
 
