@@ -69,7 +69,9 @@ onMounted(async () => {
   if (typeof setUp !== 'string') return
   // So that going back to this page does not open it again
   await router.replace({ query: {} })
-  settingUp.value = { id: setUp, from: null }
+  const entry = catalog.value?.find((other) => other.id === setUp)
+  if (entry && ready(entry)) add(entry, null)
+  else settingUp.value = { id: setUp, from: null }
 })
 
 /** One line per account the user chose, and one for a used program Silex cannot run */

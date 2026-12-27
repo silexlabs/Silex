@@ -103,7 +103,7 @@ impl Integration for Tea {
     }
 
     fn summary(&self) -> &'static str {
-        key!("Back up your websites in a repository on Codeberg or another Forgejo server, with the history of every change. Publish them online with Codeberg Pages: free hosting in Germany by a non-profit, and your own domain name if you have one. Codeberg relies on volunteers and donations. It has rules about private repositories and the license of your content: read them before you start. Silex creates a private repository.")
+        key!("Back up your websites in a repository on Codeberg or another Forgejo server, with the history of every change. Publish them online with Codeberg Pages: free hosting in Germany by a non-profit, and your own domain name if you have one.\n\nSilex creates a private repository by default.\n\nCodeberg relies on volunteers and donations, and it has rules. To publish a website there, its repository must be public and its content under a free license. A private repository is only allowed for small personal things, or for what a free software project needs to keep private. Projects mostly written by AI are not accepted.")
     }
 
     fn rules_url(&self) -> Option<&'static str> {

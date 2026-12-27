@@ -77,7 +77,7 @@ onMounted(() => {
     {{ $t('Silex has no integration named {program}.', { program: route.params.integration }) }}
   </p>
   <template v-else>
-    <p class="page__lead">
+    <p class="page__lead integration__summary">
       {{ $t(entry.summary) }}
       <ExternalLink
         v-if="entry.rulesUrl"
@@ -113,12 +113,12 @@ onMounted(() => {
     <template v-if="!entry.runsHere">
       <p>{{ $t('Not available on this system') }}</p>
     </template>
-    <p v-else-if="!ready(entry)">
+    <p v-else>
       <RouterLink
         class="button"
         :to="{ path: '/integrations', query: { setUp: entry.id } }"
       >
-        {{ $t('Install…') }}
+        {{ !ready(entry) ? $t('Install…') : entry.accountForm ? `${$t(entry.accountForm.title)}…` : $t('Add an account…') }}
       </RouterLink>
     </p>
   </template>
@@ -140,6 +140,10 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: var(--silex-space-3);
+}
+
+.integration__summary {
+  white-space: pre-line;
 }
 
 .integration__tags {
