@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ExternalLink from './ExternalLink.vue'
+import ReadFirst from './ReadFirst.vue'
 import type { OptionsField } from '~/common/types'
 import { type Account, type CatalogEntry, addAccount, connectAccount, explain, stopConnectingAccount } from '../api'
 
@@ -24,6 +25,7 @@ const element = useTemplateRef<HTMLDialogElement>('element')
 const stop = useTemplateRef<HTMLButtonElement>('stop')
 const again = useTemplateRef<HTMLButtonElement>('again')
 const titleId = useId()
+const readFirstId = useId()
 const otherId = useId()
 const addressHint = useId()
 const clientIdHint = useId()
@@ -51,7 +53,9 @@ const typed = computed(() => (chosen.value === OTHER ? address.value.trim().repl
 
 onMounted(async () => {
   element.value?.showModal()
-  if (props.account) await signIn()
+  if (props.account) return signIn()
+  // Not the link to the page of the integration, which comes first
+  element.value?.querySelector<HTMLElement>('.account__token a, .account__other, input:not(:disabled), select')?.focus()
 })
 
 // A shortcut can change the page under the dialog, and glab would wait for a browser nobody looks at
@@ -140,6 +144,7 @@ function cancel() {
     ref="element"
     class="dialog"
     :aria-labelledby="titleId"
+    :aria-describedby="signingIn ? undefined : readFirstId"
     @cancel.prevent="cancel"
   >
     <template v-if="signingIn && refused">
@@ -230,6 +235,10 @@ function cancel() {
       >
         {{ t('Choose a {name} account', { name: integration.name }) }}
       </h2>
+      <ReadFirst
+        :id="readFirstId"
+        :integration="integration"
+      />
       <p class="dialog__message">
         {{ t('Signed in on this computer, not used in Silex yet:') }}
       </p>
@@ -280,6 +289,10 @@ function cancel() {
       >
         {{ t(integration.accountForm.title) }}
       </h2>
+      <ReadFirst
+        :id="readFirstId"
+        :integration="integration"
+      />
       <p
         v-if="integration.tokenUrl"
         class="dialog__message account__token"
@@ -404,6 +417,10 @@ function cancel() {
       >
         {{ t('Add a {name} account', { name: integration.name }) }}
       </h2>
+      <ReadFirst
+        :id="readFirstId"
+        :integration="integration"
+      />
       <fieldset class="account__choices">
         <legend class="account__legend">
           {{ t('Where is your account?') }}

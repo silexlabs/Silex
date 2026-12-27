@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { explain } from '../api'
 import {
   ANTI_FEATURES,
-  OPENNESS,
+  DEFINITIONS,
   TAGS,
   catalog,
   loadIntegrations,
@@ -14,6 +14,7 @@ import ExternalLink from '../components/ExternalLink.vue'
 
 const route = useRoute()
 const entry = computed(() => catalog.value?.find((other) => other.id === route.params.integration))
+const STATE_DOCS = 'https://documentation.ouvert.numerique.gouv.fr/ressources/'
 const failed = ref<ReturnType<typeof explain> | null>(null)
 
 async function load() {
@@ -77,7 +78,7 @@ onMounted(() => {
     {{ $t('Silex has no integration named {program}.', { program: route.params.integration }) }}
   </p>
   <template v-else>
-    <p class="page__lead">
+    <p class="page__lead integration__summary">
       {{ $t(entry.summary) }}
       <ExternalLink
         v-if="entry.rulesUrl"
@@ -98,7 +99,6 @@ onMounted(() => {
         {{ TAGS[tag]() }}
       </li>
     </ul>
-    <p>{{ $t('Service: {type}', { type: OPENNESS[entry.openness]() }) }}</p>
     <template v-if="entry.antiFeatures.length">
       <h2>{{ $t('What you may not want') }}</h2>
       <ul>
@@ -113,13 +113,39 @@ onMounted(() => {
     <template v-if="!entry.runsHere">
       <p>{{ $t('Not available on this system') }}</p>
     </template>
-    <p v-else-if="!ready(entry)">
+    <p v-else>
       <RouterLink
         class="button"
         :to="{ path: '/integrations', query: { setUp: entry.id } }"
       >
-        {{ $t('Install…') }}
+        {{ !ready(entry) ? $t('Install…') : entry.accountForm ? `${$t(entry.accountForm.title)}…` : $t('Add an account…') }}
       </RouterLink>
+    </p>
+    <h2>{{ $t('How open is it?') }}</h2>
+    <p class="scale__order">
+      {{ $t('From the most open (1) to the most closed (6)') }}
+    </p>
+    <ol class="scale">
+      <li
+        v-for="(define, type, index) in DEFINITIONS"
+        :key="type"
+        :aria-current="type === entry.openness ? 'true' : undefined"
+      >
+        <span class="scale__level">{{ index + 1 }}</span>
+        <span
+          v-if="type === entry.openness"
+          class="scale__here"
+        >{{ $t('{name} is here', { name: entry.name }) }}</span>
+        <strong>{{ define().split(/(?<=:)/)[0] }}</strong>{{ define().split(/(?<=:)/).slice(1).join('') }}
+      </li>
+    </ol>
+    <p class="scale__order">
+      {{ $t('Silex’s own scale.') }}
+      <ExternalLink
+        :href="STATE_DOCS + (entry.openness === 'openCore' ? 'les-modèles-économiques-du-numérique-ouvert/' : 'glossaire/')"
+        :name="$t('Definitions 1 to 4 draw on French government documentation (in French)')"
+        arrow
+      />
     </p>
   </template>
 </template>
@@ -140,6 +166,73 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: var(--silex-space-3);
+}
+
+.integration__summary {
+  white-space: pre-line;
+}
+
+.scale {
+  max-width: calc(2 * 280px + var(--silex-space-6));
+  padding: 0;
+  list-style: none;
+  color: var(--silex-text-secondary);
+}
+
+.scale li {
+  position: relative;
+  min-height: 24px;
+  padding: 0 0 var(--silex-space-3) 40px;
+  text-wrap: pretty;
+}
+
+.scale__level {
+  position: absolute;
+  top: -2px;
+  left: 0;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--silex-text-secondary);
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  text-align: center;
+}
+
+.scale li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 22px;
+  bottom: 2px;
+  left: 11px;
+  width: 2px;
+  background: var(--silex-text-secondary);
+  opacity: 0.35;
+}
+
+.scale [aria-current] {
+  color: var(--silex-text-primary);
+}
+
+.scale [aria-current] .scale__level {
+  border-color: var(--silex-text-primary);
+  background: var(--silex-text-primary);
+  color: var(--silex-bg-darker);
+}
+
+.scale strong,
+.scale__here {
+  font-weight: 500;
+}
+
+.scale__here {
+  display: block;
+}
+
+.scale__order {
+  color: var(--silex-text-secondary);
 }
 
 .integration__tags {

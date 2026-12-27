@@ -32,6 +32,16 @@ export const OPENNESS: Record<Openness, () => string> = {
   proprietary: () => i18n.global.t('Proprietary'),
 }
 
+/** From the most open to the most closed */
+export const DEFINITIONS: Record<Openness, () => string> = {
+  digitalCommons: () => i18n.global.t('Digital commons: an open resource, managed by a community that sets its rules of use, contribution and governance.'),
+  freeSoftware: () => i18n.global.t('Free/libre software: anyone can use, study, change and share it. The project defends these freedoms, or no single company controls it.'),
+  openSource: () => i18n.global.t('Open source: the same rights as free/libre software, but the project does not emphasize these freedoms. Often, one company decides alone.'),
+  openCore: () => i18n.global.t('Open core: the core is free/libre, but a part is proprietary.'),
+  sourceAvailable: () => i18n.global.t('Source available: you can read the code, but the license restricts its use.'),
+  proprietary: () => i18n.global.t('Proprietary: the code is closed, so you cannot check everything the software does.'),
+}
+
 export const TAGS: Record<Tag, () => string> = {
   hosting: () => i18n.global.t('Hosting'),
   storage: () => i18n.global.t('Storage'),
