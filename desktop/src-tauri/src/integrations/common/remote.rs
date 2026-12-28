@@ -141,7 +141,7 @@ impl Remote {
     }
 }
 
-/// The remote URLs in a sentence a program wrote, without what a password
+/// The URLs in a sentence a program wrote, without what a password or a token
 /// could be in
 ///
 /// git quotes the remote back in its errors, token included, and those errors
@@ -155,7 +155,7 @@ pub fn redact(text: &str) -> String {
         redacted.push_str(start);
 
         let end = after
-            .find(|c: char| c == '/' || c.is_whitespace())
+            .find(|c: char| matches!(c, '/' | '?') || c.is_whitespace())
             .unwrap_or(after.len());
         let (authority, tail) = after.split_at(end);
         match authority.rsplit_once('@') {
@@ -165,9 +165,47 @@ pub fn redact(text: &str) -> String {
             }
             None => redacted.push_str(authority),
         }
-        rest = tail;
+
+        // A CMS can take its token there
+        let url_ends = tail
+            .find(|c: char| matches!(c, '"' | '\'' | '<') || c.is_whitespace())
+            .unwrap_or(tail.len());
+        rest = match tail[..url_ends].find('?') {
+            Some(query) => {
+                redacted.push_str(&tail[..query]);
+                redacted.push_str("?***");
+                &tail[url_ends..]
+            }
+            None => tail,
+        };
     }
 
     redacted.push_str(rest);
     redacted
+}
+
+#[cfg(test)]
+mod tests {
+    use super::redact;
+
+    #[test]
+    fn no_token_is_left_in_a_url() {
+        for (written, kept) in [
+            (
+                "fatal: https://me:s3cret@host/a.git not found",
+                "fatal: https://***@host/a.git not found",
+            ),
+            (
+                "GET https://cms.org/api?token=s3cret failed",
+                "GET https://cms.org/api?*** failed",
+            ),
+            ("https://cms.org?token=s3cret", "https://cms.org?***"),
+            (
+                r#"{"url":"https://cms.org/?token=s3cret","message":"denied"}"#,
+                r#"{"url":"https://cms.org/?***","message":"denied"}"#,
+            ),
+        ] {
+            assert_eq!(redact(written), kept);
+        }
+    }
 }
