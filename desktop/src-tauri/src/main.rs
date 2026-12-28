@@ -730,11 +730,21 @@ fn without_home(text: &str) -> String {
     }
 }
 
-/// On Windows, git writes paths with slashes and `{:?}` doubles their backslashes
+/// The same Windows folder can be written `C:\Users\ada`, `C:/Users/ada` (by git)
+/// or `C:\\Users\\ada` (by Rust, in debug output)
 fn without_folder(text: &str, folder: &str) -> String {
     text.replace(folder, "~")
         .replace(&folder.replace('\\', "/"), "~")
         .replace(&folder.replace('\\', "\\\\"), "~")
+        .replace(&as_ssh_writes_it(folder), "~")
+}
+
+/// `/c/Users/ada` for `C:\Users\ada`, in the ssh that comes with git
+fn as_ssh_writes_it(folder: &str) -> String {
+    match folder.split_once(":\\") {
+        Some((drive, path)) => format!("/{}/{}", drive.to_lowercase(), path.replace('\\', "/")),
+        None => folder.to_string(),
+    }
 }
 
 fn without_home_in(value: &mut sentry::protocol::Value) {
@@ -1362,6 +1372,7 @@ mod tests {
             r"C:\Users\ada\site",
             "C:/Users/ada/site",
             r"C:\\Users\\ada\\site",
+            "/c/Users/ada/.ssh/known_hosts",
         ] {
             assert!(!without_folder(text, r"C:\Users\ada").contains("ada"));
         }
