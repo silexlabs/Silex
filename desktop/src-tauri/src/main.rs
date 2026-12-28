@@ -37,6 +37,8 @@ mod locales;
 mod mcp;
 mod snapshot;
 mod templates;
+#[cfg(windows)]
+mod webview_failure;
 
 // ==================
 // App State
@@ -1241,6 +1243,11 @@ fn main() {
             let loaded = loading.clone();
             let shown: Arc<Mutex<Option<SystemTime>>> = Default::default();
             let was_shown = shown.clone();
+            // Tauri would say it itself, in English only
+            #[cfg(windows)]
+            if let Err(error) = tauri::webview_version() {
+                webview_failure::quit(&error.to_string());
+            }
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse()?))
                 .title("Silex")
                 .maximized(true)
@@ -1270,7 +1277,11 @@ fn main() {
                         }
                     }
                 })
-                .build()?;
+                .build();
+            #[cfg(windows)]
+            let window = window.unwrap_or_else(|error| webview_failure::quit(&error.to_string()));
+            #[cfg(not(windows))]
+            let window = window?;
             creating_window.finish();
             // The page loads once setup has handed the main thread back
             *held(&loading) = Some((startup.clone(), startup.start_child("app.start", "page")));
