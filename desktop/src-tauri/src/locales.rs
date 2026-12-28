@@ -46,6 +46,12 @@ pub const BEHIND: &str = "1 commit is not pulled yet. | {count} commits are not 
 pub const DIVERGED: &str =
     "This computer and your repository both have new commits: they have diverged.";
 pub const SYNC: &str = "Sync";
+#[cfg(windows)]
+pub const WEBVIEW_MISSING: &str = "Silex could not start because a required component, Microsoft Edge WebView2, is not installed on this computer.\n\nWhen you close this message, the Microsoft download page opens. Install WebView2, then start Silex again.";
+#[cfg(windows)]
+pub const WEBVIEW_BLOCKED: &str = "Silex could not start because a required component, Microsoft Edge WebView2, is blocked on this computer.\n\nAsk the administrator of this computer to allow WebView2, then start Silex again.";
+#[cfg(windows)]
+pub const WEBVIEW_FAILED: &str = "Silex could not start because a required component, Microsoft Edge WebView2, is not working.\n\nRestart your computer, then start Silex again. If the problem continues, reinstall WebView2.\n\nTechnical details: {error}";
 
 macro_rules! key {
     ($sentence:literal) => {

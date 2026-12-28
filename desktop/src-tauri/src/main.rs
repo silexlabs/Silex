@@ -37,6 +37,8 @@ mod locales;
 mod mcp;
 mod snapshot;
 mod templates;
+#[cfg(windows)]
+mod webview_failure;
 
 // ==================
 // App State
@@ -723,8 +725,31 @@ fn check_for_updates(app: tauri::AppHandle) {
 /// A path under the home folder names the user
 fn without_home(text: &str) -> String {
     match dirs::home_dir().and_then(|home| home.to_str().map(String::from)) {
-        Some(home) => text.replace(&home, "~"),
+        Some(home) => without_folder(text, &home),
         None => text.to_string(),
+    }
+}
+
+/// The same Windows folder can be written `C:\Users\ada`, `C:/Users/ada` (by git)
+/// or `C:\\Users\\ada` (by Rust, in debug output)
+fn without_folder(text: &str, folder: &str) -> String {
+    text.replace(folder, "~")
+        .replace(&folder.replace('\\', "/"), "~")
+        .replace(&folder.replace('\\', "\\\\"), "~")
+        .replace(&as_ssh_writes_it(folder), "~")
+}
+
+/// `/c/Users/ada` for `C:\Users\ada`, in the ssh that comes with git
+fn as_ssh_writes_it(folder: &str) -> String {
+    match folder.split_once(":\\") {
+        Some((drive, path)) => format!("/{}/{}", drive.to_lowercase(), path.replace('\\', "/")),
+        None => folder.to_string(),
+    }
+}
+
+fn without_home_in(value: &mut sentry::protocol::Value) {
+    if let sentry::protocol::Value::String(text) = value {
+        *text = without_home(text);
     }
 }
 
@@ -1056,16 +1081,26 @@ fn main() {
             for exception in event.exception.values.iter_mut() {
                 exception.value = exception.value.as_deref().map(without_home);
             }
+            for tag in event.tags.values_mut() {
+                *tag = without_home(tag);
+            }
+            for context in event.contexts.values_mut() {
+                if let sentry::protocol::Context::Other(fields) = context {
+                    fields.values_mut().for_each(without_home_in);
+                }
+            }
+            // On Windows Silex is installed under the home folder
+            for image in event.debug_meta.to_mut().images.iter_mut() {
+                if let sentry::protocol::DebugImage::Symbolic(image) = image {
+                    image.name = without_home(&image.name);
+                }
+            }
             with_distribution(&mut event);
             Some(event)
         })
         .before_breadcrumb(|mut breadcrumb| {
             breadcrumb.message = breadcrumb.message.as_deref().map(without_home);
-            for value in breadcrumb.data.values_mut() {
-                if let sentry::protocol::Value::String(text) = value {
-                    *text = without_home(text);
-                }
-            }
+            breadcrumb.data.values_mut().for_each(without_home_in);
             Some(breadcrumb)
         });
     options.dsn = dsn.as_deref().and_then(|s| s.parse().ok());
@@ -1218,6 +1253,11 @@ fn main() {
             let loaded = loading.clone();
             let shown: Arc<Mutex<Option<SystemTime>>> = Default::default();
             let was_shown = shown.clone();
+            // Tauri would say it itself, in English only
+            #[cfg(windows)]
+            if let Err(error) = tauri::webview_version() {
+                webview_failure::quit(&error.to_string());
+            }
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse()?))
                 .title("Silex")
                 .maximized(true)
@@ -1247,7 +1287,11 @@ fn main() {
                         }
                     }
                 })
-                .build()?;
+                .build();
+            #[cfg(windows)]
+            let window = window.unwrap_or_else(|error| webview_failure::quit(&error.to_string()));
+            #[cfg(not(windows))]
+            let window = window?;
             creating_window.finish();
             // The page loads once setup has handed the main thread back
             *held(&loading) = Some((startup.clone(), startup.start_child("app.start", "page")));
@@ -1316,4 +1360,21 @@ fn main() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::without_folder;
+
+    #[test]
+    fn no_way_to_write_the_home_folder_names_the_user() {
+        for text in [
+            r"C:\Users\ada\site",
+            "C:/Users/ada/site",
+            r"C:\\Users\\ada\\site",
+            "/c/Users/ada/.ssh/known_hosts",
+        ] {
+            assert!(!without_folder(text, r"C:\Users\ada").contains("ada"));
+        }
+    }
 }

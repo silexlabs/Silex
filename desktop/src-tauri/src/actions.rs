@@ -23,6 +23,7 @@ use tokio::sync::watch;
 
 use silex_server::{Hosting, Job, PublicationOptions};
 
+use crate::integrations::common::remote::redact;
 use crate::integrations::integration::{
     Account, Build, Capacity, Integration, Prepared, SyncError, Synced,
 };
@@ -652,6 +653,7 @@ impl silex_server::Actions for SilexActions {
         job: &Job,
     ) -> Result<Option<std::path::PathBuf>, String> {
         let Some(site) = self.site_path(website_id) else {
+            not_published(None, "the folder of the website is missing", "");
             return Err(message::told(
                 "Silex could not find the folder of this website.",
                 &[],
@@ -663,6 +665,7 @@ impl silex_server::Actions for SilexActions {
                 .host(hosting_id, &site)
                 .is_some_and(|host| !host.integration.capacities().contains(&Capacity::Sync));
         crate::generators::build(&site, options.ssg, no_ci, job)
+            .inspect_err(|why| not_published(None, "the build on this computer failed", why))
     }
 
     /// Sending is not publishing: a repository with its builds turned off
@@ -710,6 +713,7 @@ impl silex_server::Actions for SilexActions {
             .integration
             .refuses(&hosting.cli, &site, &|step| job.step(step))
         {
+            not_published(Some(hosting.integration.id()), refusal.sentence, "");
             let (label, url) = refusal.button;
             job.failed(message::explained(
                 refusal.sentence,
@@ -760,7 +764,11 @@ impl silex_server::Actions for SilexActions {
 
         match sent {
             Err(failure) => {
-                tracing::error!("Could not publish website {}", website_id);
+                not_published(
+                    Some(hosting.integration.id()),
+                    failure.sentence.unwrap_or("the website could not be sent"),
+                    failure.detail.as_deref().unwrap_or_default(),
+                );
                 // What the program answered, and nothing read into it: those
                 // words change with the version of git, the host and the
                 // language of the machine
@@ -830,6 +838,18 @@ impl SilexActions {
     }
 }
 
+/// `reason` is one of the fixed sentences of Silex: it is what groups the reports
+fn not_published(integration: Option<&str>, reason: &str, detail: &str) {
+    // A build can write a megabyte, which GlitchTip may refuse whole. What went wrong comes last
+    let detail = redact(detail);
+    let end = &detail[detail.ceil_char_boundary(detail.len().saturating_sub(4000))..];
+    tracing::error!(
+        tags.forge = integration,
+        detail = %end,
+        "Could not publish: {reason}"
+    );
+}
+
 /// Ask what the build did, until it says, and tell the user
 ///
 /// The website is live when the host says its build worked, not when a push
@@ -876,6 +896,11 @@ fn watch(job: &Job, site: &Path, options: &PublicationOptions, sent: &Sent) {
                 ))
             }
             Ok(Build::Refused(why)) => {
+                not_published(
+                    Some(sent.integration.id()),
+                    "the host refused to build",
+                    &why,
+                );
                 return job.failed(message::explained(
                     &format!("{} did not build your website.", host),
                     &why,
@@ -883,7 +908,7 @@ fn watch(job: &Job, site: &Path, options: &PublicationOptions, sent: &Sent) {
                         "Repository settings",
                         sent.settings_url.as_deref().unwrap_or_default(),
                     )],
-                ))
+                ));
             }
             Ok(Build::NotStarted) => answered = true,
             // Leaving the loop here would follow a job that is not moving for
@@ -906,6 +931,7 @@ fn watch(job: &Job, site: &Path, options: &PublicationOptions, sent: &Sent) {
         // A busy forge and a wrong machine name look the same from here, so
         // a queued build gets the time of a real one before Silex gives up
         if queued && started.elapsed() >= A_BUILD_ENDS_WITHIN {
+            not_published(Some(sent.integration.id()), "no machine took the build", "");
             return job.failed(message::explained(
                 &format!("No machine on {} took the build of your website.", host),
                 &format!(
@@ -940,6 +966,11 @@ fn watch(job: &Job, site: &Path, options: &PublicationOptions, sent: &Sent) {
                 ref url,
                 ref reason,
             } => {
+                not_published(
+                    Some(sent.integration.id()),
+                    "the build failed on the host",
+                    reason.as_deref().unwrap_or_default(),
+                );
                 return job.failed(message::explained(
                     &format!("The build of your website failed on {}.", host),
                     reason
@@ -949,7 +980,7 @@ fn watch(job: &Job, site: &Path, options: &PublicationOptions, sent: &Sent) {
                         "See the build",
                         url.as_deref().unwrap_or(&build_url),
                     )],
-                ))
+                ));
             }
             Build::Running(ref url) => job.progress(building(url.as_deref().unwrap_or(&build_url))),
             // A build that went back to waiting was taken and given up, which
@@ -959,6 +990,7 @@ fn watch(job: &Job, site: &Path, options: &PublicationOptions, sent: &Sent) {
             Build::Unknown | Build::NotStarted | Build::Refused(_) => {}
         }
         if started.elapsed() >= A_BUILD_ENDS_WITHIN {
+            not_published(Some(sent.integration.id()), "the build took too long", "");
             let website = address();
             let mut buttons = vec![Button::secondary("See the build", &build_url)];
             if let Some(website) = website.as_deref() {
@@ -1012,6 +1044,11 @@ fn nothing_built_it(job: &Job, host: &str, sent: &Sent, could_not_ask: Option<St
     let settings_url = sent.settings_url.as_deref().unwrap_or_default();
 
     if let Some(why) = could_not_ask {
+        not_published(
+            Some(sent.integration.id()),
+            "the host did not say what became of the build",
+            &why,
+        );
         job.detail(why);
         return job.failed(message::explained(
             &format!("Silex could not ask {} what became of the build.", host),
@@ -1020,6 +1057,11 @@ fn nothing_built_it(job: &Job, host: &str, sent: &Sent, could_not_ask: Option<St
         ));
     }
 
+    not_published(
+        Some(sent.integration.id()),
+        "the host did not start a build",
+        "",
+    );
     job.failed(message::explained(
         &format!("{} did not start a build.", host),
         "Your website was sent, but nothing built it, so it is not online. Check that builds are turned on for this repository, and that your account there is verified.",

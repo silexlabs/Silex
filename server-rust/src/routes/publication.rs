@@ -149,7 +149,14 @@ async fn publish_website(
             (Some(content), _) => content.into_bytes(),
             (None, Some(src)) => {
                 let asset_name = asset_name_of(&src);
-                storage::read_asset(&state.data_path, &query.website_id, &asset_name).await?
+                storage::read_asset(&state.data_path, &query.website_id, &asset_name)
+                    .await
+                    .inspect_err(|why| {
+                        tracing::error!(
+                            detail = %why,
+                            "Could not publish: an asset of the website cannot be read"
+                        )
+                    })?
             }
             (None, None) => {
                 return Err(Error::InvalidInput(format!(
