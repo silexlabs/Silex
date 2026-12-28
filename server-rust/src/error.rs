@@ -51,7 +51,12 @@ pub enum Error {
 
     /// A file of a website is not the JSON Silex wrote (HTTP 500)
     #[error("Invalid website data: {}", Said::new(said::DAMAGED).with("file", .file).because(.why))]
-    Damaged { file: String, why: String },
+    Damaged {
+        file: String,
+        why: String,
+        looks: &'static str,
+        size: usize,
+    },
 
     /// Filesystem operation failed (HTTP 500)
     #[error("IO error: {0}")]
@@ -83,10 +88,41 @@ impl Error {
         }
     }
 
+    /// Reports are grouped by their message, so what changes from one website to
+    /// the next goes in fields
+    fn report(&self, message: &str) {
+        match (self, self.said()) {
+            (
+                Error::Damaged {
+                    why, looks, size, ..
+                },
+                _,
+            ) => {
+                tracing::error!(
+                    detail = why,
+                    size,
+                    "Server error: a file of a website is damaged: {looks}"
+                )
+            }
+            (
+                _,
+                Some(Said {
+                    sentence: Some(sentence),
+                    detail,
+                    ..
+                }),
+            ) => tracing::error!(detail, "Server error: {sentence}"),
+            (Error::InvalidWebsite(why), _) => {
+                tracing::error!(detail = why, "Server error: invalid website data")
+            }
+            _ => tracing::error!("Server error: {message}"),
+        }
+    }
+
     fn said(&self) -> Option<Said> {
         match self {
             Error::NoWebsite(_) => Some(Said::new(said::NO_WEBSITE)),
-            Error::Damaged { file, why } => {
+            Error::Damaged { file, why, .. } => {
                 Some(Said::new(said::DAMAGED).with("file", file).because(why))
             }
             Error::Said(said) => Some(said.clone()),
@@ -112,7 +148,7 @@ impl IntoResponse for Error {
         let message = self.to_string();
 
         if status.is_server_error() {
-            tracing::error!("Server error: {}", message);
+            self.report(&message);
         } else if status.is_client_error() {
             tracing::warn!("Refused a request with {}: {}", status.as_u16(), message);
         }

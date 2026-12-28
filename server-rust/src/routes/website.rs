@@ -169,7 +169,7 @@ async fn update_website(
         // otherwise. The words put the saving first, because the files are on
         // the disk.
         if worth_saying(&state, query.website_id.as_str(), &why) {
-            tracing::error!("Could not version website {}: {}", query.website_id, why);
+            tracing::warn!("Could not version website {}", query.website_id);
             return Err(Error::Said(Said::new(said::NOT_VERSIONED).because(why)));
         }
     }

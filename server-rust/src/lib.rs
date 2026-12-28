@@ -49,7 +49,8 @@ pub async fn build_app(config: Config) -> (Router, u16) {
         .nest("/api", routes::api_routes(config.body_limit))
         .with_state(routes::AppState::new(&config));
 
-    let app = frontend::configure(app).layer(TraceLayer::new_for_http());
+    // `Error` already logs what failed, with the reason this layer does not know
+    let app = frontend::configure(app).layer(TraceLayer::new_for_http().on_failure(()));
 
     (app, PORT)
 }

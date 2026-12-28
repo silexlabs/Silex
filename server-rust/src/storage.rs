@@ -806,7 +806,24 @@ fn parse_file<T: serde::de::DeserializeOwned>(path: &Path, content: &str) -> Res
             .to_string_lossy()
             .into_owned(),
         why: format!("{}: {}", path.display(), e),
+        looks: looks_like(content),
+        size: content.len(),
     })
+}
+
+/// What happened to a file that is not JSON, told without its content
+fn looks_like(content: &str) -> &'static str {
+    if content.is_empty() {
+        "empty"
+    } else if content.contains('\0') {
+        "zeros"
+    } else if content.starts_with('\u{feff}') {
+        "byte order mark"
+    } else if content.contains("<<<<<<< ") {
+        "git conflict"
+    } else {
+        "other"
+    }
 }
 
 /// File name of a page, `<slug>-<id>.json`
