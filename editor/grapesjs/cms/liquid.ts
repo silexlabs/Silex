@@ -8,6 +8,7 @@ import {
 import { Component } from 'grapesjs'
 import { EleventyDataSourceId } from './DataSource'
 import { getSliceOptions } from './slice'
+import { teraString } from './tera'
 import type { BinaryCondition, Condition, UnaryCondition } from './render'
 
 export const ELEVENTY_PAGE_STATES: Record<string, string> = {
@@ -246,7 +247,7 @@ export function getLiquidStatementProperties(properties: (Property | State)[]): 
     }
     case 'property': {
       if (token.fieldId === FIXED_TOKEN_ID) {
-        return `"${token.options?.value ?? ''}"`
+        return teraString(String(token.options?.value ?? ''))
       }
       return getFieldAlias(token)
     }
@@ -322,7 +323,7 @@ function handleFilterOption(filter: Filter, key: string, value: string, componen
         switch (token.type) {
         case 'property': {
           if (token.fieldId === FIXED_TOKEN_ID) {
-            return `"${token.options?.value ?? ''}"`
+            return teraString(String(token.options?.value ?? ''))
           }
           return getFieldAlias(token)
         }
