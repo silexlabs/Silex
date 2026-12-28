@@ -10,7 +10,7 @@
 //! Where the programs of this machine are
 
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 #[cfg(not(target_os = "windows"))]
@@ -34,8 +34,13 @@ pub(crate) fn search_path() -> Vec<PathBuf> {
     if let Some(folders) = &*held(&LOOKED_UP) {
         return folders.clone();
     }
+    // On Windows the installer of git adds it to the PATH seconds after copying it.
+    // Silex finds it without the PATH, but the programs that call git, like tea, do not
+    let git_folders = known_paths("git")
+        .into_iter()
+        .filter_map(|git| git.parent().map(Path::to_path_buf));
     // Without the lock, which every program being started takes
-    let folders = look_up();
+    let folders = outside_the_appimage(look_up().into_iter().chain(git_folders));
     held(&LOOKED_UP).get_or_insert(folders).clone()
 }
 
