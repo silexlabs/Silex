@@ -30,7 +30,7 @@ reqwest = { version = "0.13", features = ["json"] }
 rmcp = { version = "3.8", features = ["server", "transport-streamable-http-server", "transport-io"] }
 
 # Open files/folders in the OS default application
-open = "5"
+open = { version = "5", features = ["shellexecute-on-windows"] }
 
 # Deleting a website moves it to the trash of this computer
 trash = "5"
