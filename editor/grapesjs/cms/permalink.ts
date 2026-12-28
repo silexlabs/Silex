@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { Editor } from 'grapesjs'
+import type { Editor, Page } from 'grapesjs'
 import { type Property, toExpression } from '@silexlabs/grapesjs-data-source'
 import { getPageSlug, getPageUrl } from '~/common/page'
 import type { Silex11tyPluginWebsiteSettings } from './index'
@@ -32,12 +32,26 @@ export function ensureLeadingAndTrailingSlash(str: string): string {
   return s
 }
 
+function getPermalinkTokens(page: Page | undefined): Property[] | null {
+  const settings = page?.get('settings') as Silex11tyPluginWebsiteSettings | undefined
+  return toExpression(settings?.[PERMALINK_KEY]) as Property[] | null
+}
+
+function isFixed(token: Property): boolean {
+  return token.type === 'property' && token.fieldId === 'fixed'
+}
+
+// A permalink made from CMS data is known only after the build
+export function hasDynamicPermalink(page: Page): boolean {
+  const tokens = getPermalinkTokens(page)
+  return !!tokens?.length && !tokens.every(isFixed)
+}
+
 // A page with a fixed permalink is published there, so links to it go there too
 export function linkToPermalink(editor: Editor, link: string): string {
   const [, path, suffix] = link.match(/^([^?#]*)(.*)$/) ?? []
   const page = editor.Pages.getAll().find(page => getPageUrl(getPageSlug(page.getName())) === path)
-  const settings = page?.get('settings') as Silex11tyPluginWebsiteSettings | undefined
-  const tokens = toExpression(settings?.[PERMALINK_KEY]) as Property[] | null
-  if (!tokens?.length || !tokens.every(token => token.type === 'property' && token.fieldId === 'fixed')) return link
+  const tokens = getPermalinkTokens(page)
+  if (!tokens?.length || !tokens.every(isFixed)) return link
   return ensureLeadingAndTrailingSlash(tokens.map(token => token.options?.value ?? '').join('')) + suffix
 }

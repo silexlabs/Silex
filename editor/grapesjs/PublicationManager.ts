@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { getPageSlug } from '~/common/page'
+import { getPageLink, getPageSlug } from '~/common/page'
 import { ApiConnectorLoggedInPostMessage, ApiConnectorLoginQuery, ApiPublicationPublishBody, ClientSideFile, ClientSideFileType, ConnectorData, ConnectorType, ConnectorUser, JobStatus, Initiator, PublicationData, PublicationJobData, PublicationSettings, WebsiteData, WebsiteFile, WebsiteId, WebsiteSettings } from '~/common/types'
 import { Component, Editor } from 'grapesjs'
 import { PublicationUi } from './PublicationUi'
@@ -26,6 +26,7 @@ import { resetRenderComponents, resetRenderCssRules, transformPermalink, transfo
 import { hashString } from '../utils'
 import { displayedToStored, isExternalUrl } from '../assetUrl'
 import { t } from '../i18n'
+import { hasDynamicPermalink } from './cms/permalink'
 
 /**
  * @fileoverview Publication manager for Silex
@@ -343,6 +344,7 @@ export class PublicationManager {
       const siteSettings = { ...this.editor.getModel().get('settings') as WebsiteSettings }
       // Check for missing SEO tags and warn user
       this.checkSeoTags(siteSettings)
+      this.checkHomepage()
       let preventDefaultStart = false
       this.editor.trigger(ClientEvent.PUBLISH_START, {projectData, siteSettings, preventDefault: () => preventDefaultStart = true, publicationManager: this })
       if(preventDefaultStart) {
@@ -599,6 +601,25 @@ export class PublicationManager {
         })
       }
     }
+  }
+
+  /**
+   * Warn when no page is published at the root of the website, where visitors would get a 404
+   */
+  private checkHomepage(): void {
+    const pages = this.editor.Pages.getAll()
+    // Such a page may be the homepage, we cannot tell before the build
+    if (pages.some(hasDynamicPermalink)) return
+    const hasHomepage = pages.some(page => {
+      const url = transformPermalink(this.editor, getPageLink(page.get('name')), ClientSideFileType.HTML, Initiator.HTML)
+      return url === '/' || url === '/index.html'
+    })
+    if (hasHomepage) return
+    this.editor.runCommand('notifications:add', {
+      id: 'homepage-missing',
+      type: 'warning',
+      message: t(this.editor, 'Your website has no homepage: its main address will show a 404 error. In the settings of the page you want as homepage, set the name to "index" or the permalink to "/".'),
+    })
   }
 
   async *getHtmlFilesYield(siteSettings: WebsiteSettings, preventDefault): AsyncGenerator<WebsiteFile | undefined> {

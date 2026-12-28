@@ -24,5 +24,6 @@
   "Undo (Ctrl+Z)": "Undo (Ctrl+Z)",
   "Update and save my website": "Update and save my website",
   "Update failed": "Update failed",
-  "What's new in Silex {version}": "What's new in Silex {version}"
+  "What's new in Silex {version}": "What's new in Silex {version}",
+  "Your website has no homepage: its main address will show a 404 error. In the settings of the page you want as homepage, set the name to \"index\" or the permalink to \"/\".": "Your website has no homepage: its main address will show a 404 error. In the settings of the page you want as homepage, set the name to \"index\" or the permalink to \"/\"."
 }
