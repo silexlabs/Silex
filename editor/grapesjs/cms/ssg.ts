@@ -45,7 +45,7 @@ export interface Ssg {
   blocks?: string[]
   renderComponent?(component: Component, toHtml: () => string): string | undefined
   transformPath?(path: string, type: ClientSideFileType): string | undefined
-  onPage?(data: { page: Page, siteSettings: WebsiteSettings, pageSettings: WebsiteSettings }): void
+  onPage?(data: { page: Page, siteSettings: WebsiteSettings, pageSettings: WebsiteSettings, htmlAttributes: string }): void
   onData?(data: PublicationData): void
   onEnd?(): void
 }

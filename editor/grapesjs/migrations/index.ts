@@ -19,10 +19,12 @@ import { Editor } from 'grapesjs'
 import { t } from '../../i18n'
 import { upgradeToPageItem } from './page-item'
 import { upgradeToPagesFolder } from './pages-folder'
+import { upgradeToSeoExpressions } from './seo-expressions'
 
 export const migrations = [
   { builderVersion: '3.10.0', upgrade: upgradeToPageItem },
   { builderVersion: '3.10.0', upgrade: upgradeToPagesFolder },
+  { builderVersion: '3.10.1', upgrade: upgradeToSeoExpressions },
 ]
 
 export function versionFlowTexts(editor: Editor) {

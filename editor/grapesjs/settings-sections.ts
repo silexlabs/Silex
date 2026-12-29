@@ -1,12 +1,10 @@
 import {live} from 'lit-html/directives/live.js'
 import {html, TemplateResult, nothing} from 'lit-html'
-import {unsafeHTML} from 'lit-html/directives/unsafe-html.js'
 import { WebsiteMeta, WebsiteSettings } from '~/common/types'
 import { websiteMetaRead } from '../api' // Adjust as needed
 import type { ClientConfig } from '..'
 import type { Editor } from 'grapesjs'
 import { cmdRenderSection } from './settings'
-import { t } from '../i18n'
 
 // ID of the code editor wrapper
 export const idCodeWrapper = 'settings-head-wrapper'
@@ -24,7 +22,6 @@ export async function updateInfo() {
 
 // Is the model a site or a page?
 export function isSite(model: any) { return !!model.getHtml }
-export function siteOrPage(model: any) { return isSite(model) ? 'website' : 'page' }
 
 export interface SettingsSection {
   id: string
@@ -195,67 +192,6 @@ export const defaultSections: SettingsSection[] = [{
           </div>
         </div>
       ` : nothing }
-    </div>
-  `,
-}, {
-  id: 'seo',
-  label: 'SEO',
-  render: (settings, model) => html`
-    <div id="settings-seo" class="silex-hideable silex-hidden">
-      <div class="silex-form__group col2">
-        <label class="silex-form__element">
-          <h3 class="silex-capitalize">${ siteOrPage(model) } language</h3>
-          <p class="silex-help">This is the default language code for this website or page. Example: en, fr, es...</p>
-          <input type="text" name="lang" .value=${live(settings.lang || '')}/>
-        </label>
-        <label class="silex-form__element">
-          <h3>Title</h3>
-          <p class="silex-help">Title of the browser window, and title in the search engines results. It is used by search engines to find out what your site is talking about. The title should be a maximum of 70 characters long, including spaces.</p>
-          <input type="text" name="title" .value=${live(settings.title || '')}/>
-        </label>
-        <label class="silex-form__element">
-          <h3>Description</h3>
-          <p class="silex-help">Description displayed by the search engines in search results. It is used by search engines to find out what your site is talking about. It is best to keep meta descriptions between 150 and 160 characters.</p>
-          <input type="text" name="description" .value=${live(settings.description || '')}/>
-        </label>
-        <label class="silex-form__element">
-          <h3>Favicon</h3>
-          <p class="silex-help">Small image displayed in the browser's address bar and in tabs. The recommended size is 16×16 or 32×32 pixels. This can be a URL or a relative path.</p>
-          <input type="text" name="favicon" .value=${live(settings.favicon || '')}/>
-        </label>
-      </div>
-    </div>
-  `,
-}, {
-  id: 'social',
-  label: 'Social',
-  render: (settings, model, editor) => html`
-    <div id="settings-social" class="silex-hideable silex-hidden">
-      <div class="silex-help">
-        ${unsafeHTML(t(editor, '<p>Once your website is live, you can use these tools to test sharing:&nbsp;<a target="_blank" href="https://developers.facebook.com/tools/debug/">Facebook</a>, <a target="_blank" href="https://cards-dev.twitter.com/validator">Twitter</a>, <a target="_blank" href="https://www.linkedin.com/post-inspector/inspect/">Linkedin</a></p>'))}
-      </div>
-      <div class="silex-form__group col2">
-        <label class="silex-form__element">
-          <h3>Title</h3>
-          <p class="silex-help">The title of your website or page displayed when a user shares your website on a social network.
-        Do not include any branding in this title, just eye-catching phrase, e.g. "Learn everything about fishing".
-        Title should be between 60 and 90 characters long.</p>
-          <input type="text" name="og:title" .value=${live(settings['og:title'] || '')}/>
-        </label>
-        <label class="silex-form__element">
-          <h3>Description</h3>
-          <p class="silex-help">Description displayed when a user shares your website or page on a social network. Make it catchy, and invite readers to visit your website too, e.g. "Sam's website about fishing, check it out!" Title should be between 60 and 90 characters long.</p>
-          <input type="text" name="og:description" .value=${live(settings['og:description'] || '')}/>
-        </label>
-        <label class="silex-form__element">
-          <h3>Image</h3>
-          <div class="silex-help">
-            <p>Thumbnail image which is displayed when your website is shared on a social network. The optimal size is 1200×627 pixels. At this size, your thumbnail will be big and stand out from the crowd. But do not exceed the 5MB size limit. If you use an image that is smaller than 400 pixels x 209 pixels, it will render as a much smaller thumbnail.</p>
-            <p>Please enter the full URL here, e.g. "http://mysite.com/path/to/image.jpg"</p>
-          </div>
-          <input type="text" name="og:image" .value=${live(settings['og:image'] || '')}/>
-        </label>
-      </div>
     </div>
   `,
 }, {

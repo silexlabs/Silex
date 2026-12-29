@@ -18,6 +18,9 @@ import collectionPages from './collection-pages'
 import pageBindings from './page-bindings'
 import { Editor } from 'grapesjs'
 import { eleventyFilters } from './filters'
+import { seoSettings } from './seo'
+import { checkSeoTags } from './seo-validation'
+import { ClientEvent } from '../../events'
 
 export const CMS_SETTINGS_SECTION_ID = 'CMS_SETTINGS_SECTION_ID'
 
@@ -47,14 +50,6 @@ export interface Silex11tyPluginWebsiteSettings extends WebsiteSettings {
   eleventyNavigationOrder?: string,
   eleventyNavigationParent?: string,
   eleventyNavigationUrl?: string,
-  // SEO
-  eleventySeoTitle?: string,
-  eleventySeoDescription?: string,
-  eleventyFavicon?: string,
-  // Social
-  eleventyOGImage?: string,
-  eleventyOGTitle?: string,
-  eleventyOGDescription?: string,
   // Client side settings
   eleventyI18n?: boolean,
   eleventyFetch?: boolean,
@@ -104,6 +99,8 @@ export default function (editor: Editor, { clientConfig, ...options }: Partial<E
   const ssgList = { eleventy: eleventy(editor, opts), hugo: hugo(editor), zola: zola(editor) }
   pageSettings(editor, opts)
   siteSettings(editor, opts, () => getSsgId(editor, clientConfig) === 'eleventy')
+  seoSettings(editor)
+  editor.on(ClientEvent.PUBLISH_START, ({ siteSettings }: { siteSettings: WebsiteSettings }) => checkSeoTags(editor, siteSettings))
   collectionPages(editor, opts)
   pageBindings(editor)
   states(editor, () => ssgList[getSsgId(editor, clientConfig)].pageStates)

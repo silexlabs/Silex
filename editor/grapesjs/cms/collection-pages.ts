@@ -174,8 +174,8 @@ function getItemDisplayName(editor: Editor, index: number): string {
     if (!body) return `Page ${index + 1}`
 
     // Try SEO title first
-    if (settings?.eleventySeoTitle) {
-      const titleExpression = toExpression(settings.eleventySeoTitle)
+    if (settings?.title) {
+      const titleExpression = toExpression(settings.title)
       if (Array.isArray(titleExpression) && titleExpression.length > 0) {
         const title = getValue(titleExpression, body, false)
         if (typeof title === 'string' && title.trim()) return title
