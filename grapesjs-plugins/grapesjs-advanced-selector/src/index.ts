@@ -1,8 +1,8 @@
 // GrapesJs Plugin
 import { AdvancedSelectorOptions, initASM, initListeners } from './plugin'
 import { Editor } from 'grapesjs'
-import en from './i18n/en'
-import fr from './i18n/fr'
+import en from './locales/en.json'
+import fr from './locales/fr.json'
 import registerCommands from './commands'
 import { registerCapabilities } from './capabilities'
 import type { AddCapability, DescribeTool } from '@silexlabs/grapesjs-ai-capabilities'
@@ -31,8 +31,8 @@ export default (editor: Editor, opts: Partial<AdvancedSelectorOptions> = {}) => 
 
   if(editor.I18n) {
     editor.I18n.addMessages({
-      en,
-      fr,
+      en: { 'grapesjs-advanced-selector': en },
+      fr: { 'grapesjs-advanced-selector': fr },
       ...options.i18n,
     })
   }

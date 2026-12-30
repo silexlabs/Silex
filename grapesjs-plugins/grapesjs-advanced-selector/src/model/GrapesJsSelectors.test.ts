@@ -1,8 +1,18 @@
 import { CssRule, Editor, Selector } from 'grapesjs'
 import { Component } from 'grapesjs'
-import { getSuggestionsMain, getSuggestionsRelated, getComponentSelector, getSelectors, renameSelector } from './GrapesJsSelectors'
+import { getSuggestionsMain, getSuggestionsRelated, getComponentSelector, getSelectors, getTranslation, renameSelector } from './GrapesJsSelectors'
 import { ClassSelector, IdSelector, SimpleSelectorType, TAGS, TagSelector } from './SimpleSelector'
 import { Operator, OperatorType } from './Operator'
+
+describe('getTranslation', () => {
+  test('looks up translations in the plugin namespace', () => {
+    const translate = jest.fn(() => 'Supprimer')
+    const editor = { I18n: { t: translate } } as unknown as Editor
+
+    expect(getTranslation(editor, 'Remove')).toBe('Supprimer')
+    expect(translate).toHaveBeenCalledWith('grapesjs-advanced-selector.Remove')
+  })
+})
 
 describe('getSelectors', () => {
   let editorMock: Editor

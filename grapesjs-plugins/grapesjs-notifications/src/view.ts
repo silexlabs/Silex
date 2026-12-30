@@ -82,11 +82,11 @@ function renderGroup(editor: Editor, options: NotificationManagerOptions, groupN
     <details class="gjs-sm gjs-one-bg gjs-two-color">
       <summary class="gjs-sm-header gjs-label">
         <div>\u{1F4CC} ${groupName}</div>
-        <button @click=${() => groupedNotifications.forEach(notification => notification.remove())} class="gjs-btn-prim">${editor.I18n.t('@silexlabs/grapesjs-notifications.CloseAll')}</button>
+        <button @click=${() => groupedNotifications.forEach(notification => notification.remove())} class="gjs-btn-prim">${editor.I18n.t('grapesjs-notifications.CloseAll')}</button>
         <button
           @click=${(e: any) => e.currentTarget.closest('details').toggleAttribute('open')}
           class="gjs-btn-prim"
-        >${ editor.I18n.t('@silexlabs/grapesjs-notifications.Show') }</button>
+        >${ editor.I18n.t('grapesjs-notifications.Show') }</button>
       </summary>
       <ul>
         ${groupedNotifications
@@ -117,9 +117,9 @@ function renderNotification(editor: Editor, notification: Notification): Templat
         <span class="gjs-sm-header">${unsafeHTML(notification.message)}</span>
       </header>
       <footer class="gjs-sm-footer">
-        <button @click=${() => notification.remove()} class="gjs-btn-prim">${editor.I18n.t('@silexlabs/grapesjs-notifications.Close')}</button>
+        <button @click=${() => notification.remove()} class="gjs-btn-prim">${editor.I18n.t('grapesjs-notifications.Close')}</button>
         ${notification.componentId ? html`
-          <button @click=${() => notification.select()} class="gjs-btn-prim">${editor.I18n.t('@silexlabs/grapesjs-notifications.Select')}</button>
+          <button @click=${() => notification.select()} class="gjs-btn-prim">${editor.I18n.t('grapesjs-notifications.Select')}</button>
         ` : ''}
       </footer>
     </li>

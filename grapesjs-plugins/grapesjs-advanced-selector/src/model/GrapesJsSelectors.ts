@@ -24,7 +24,7 @@ function normalizeSelectorForCanvas(selector: string): string {
 const untranslatedKeys = new Set<string>()
 export function getTranslation(editor: Editor, key: string): string {
   if(!key) return ''
-  const translated = editor?.I18n?.t(key)
+  const translated = editor?.I18n?.t(`grapesjs-advanced-selector.${key}`)
   if (!translated) {
     untranslatedKeys.add(key)
     console.info(`Untranslated key "${ key }", call editor.runCommand("i18n:info") to see all untranslated keys`)
