@@ -37,7 +37,7 @@ const tagCategories = [
   },
   {
     label: 'Content grouping',
-    tags: ['ADDRESS', 'BLOCKQUOTE', 'PRE', 'TIME'],
+    tags: ['ADDRESS', 'BLOCKQUOTE', 'PRE', 'TIME', 'HR'],
   },
   {
     label: 'Lists',
