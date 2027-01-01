@@ -8,6 +8,7 @@ import {
 import { Component } from 'grapesjs'
 import { EleventyDataSourceId } from './DataSource'
 import { getSliceOptions } from './slice'
+import { DECIMAL, isNumberExpression } from './render'
 import type { BinaryCondition, Condition, UnaryCondition } from './render'
 
 export const ELEVENTY_PAGE_STATES: Record<string, string> = {
@@ -109,6 +110,26 @@ export function ifBlock(component: Component, condition: Condition): [start: str
   if (binary) {
     statements.push(...getLiquidBlock(component, binary.expression2))
     lastVariableName2 = statements[statements.length - 1].variableName
+    // Liquid does not convert a string to a number: publish a fixed number without quotes
+    const fixedNumber = (expr: Expression, other: Expression): string | null => {
+      if (expr.length !== 1) return null
+      const token = expr[0]
+      if (token.type !== 'property' || token.fieldId !== FIXED_TOKEN_ID) return null
+      const value = String(token.options?.value ?? '').trim()
+      return DECIMAL.test(value) && isNumberExpression(component, other) ? value : null
+    }
+    lastVariableName2 = fixedNumber(binary.expression2, condition.expression) ?? lastVariableName2
+    const left = fixedNumber(condition.expression, binary.expression2)
+    if (left !== null) {
+      return [`{% liquid
+    ${statements
+    .map(({ liquid }) => liquid)
+    .join('\n\t')
+}
+    %}
+    {% if ${getBinaryOp(left, lastVariableName2, binary.operator)} %}
+  `, '{% endif %}']
+    }
   }
 
   // Get liquid for the whole if block
