@@ -267,13 +267,12 @@ jobs:
       - name: Find previous tag
         id: prev_tag
         run: |
-          # Previous desktop tag of the same type (prerelease or stable)
+          # A stable covers everything since the last stable. A prerelease starts at the
+          # nearest tag, stable included, so it never repeats what a stable already announced.
           CURRENT="${GITHUB_REF_NAME}"
-          if [[ "$CURRENT" == *-* ]]; then
-            PREV=$(git tag --sort=-version:refname | grep -E '^v.*-' | grep -v "^${CURRENT}$" | head -1)
-          else
-            PREV=$(git tag --sort=-version:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -v "^${CURRENT}$" | head -1)
-          fi
+          EXCLUDE=()
+          [[ "$CURRENT" == *-* ]] || EXCLUDE=(--exclude '*-*')
+          PREV=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "${EXCLUDE[@]}" "${CURRENT}^" || true)
           echo "tag=${PREV:-}" >> "$GITHUB_OUTPUT"
           echo "Previous tag: ${PREV:-none}"
 
